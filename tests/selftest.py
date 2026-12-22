@@ -271,7 +271,9 @@ def selftest():
 
     # Merge points: finding them edits nothing; only a clean one can be split, and only when picked
     spot = lambda passed: dict(why="w", voxel=[1, 2, 3], res=[8, 8, 8], of=2, thickness=False, passed=passed, sizes=[20, 30], terminals=dict(root=22, passed=passed))
-    bs.hot_splits = lambda cg, r, p, shape: iter([spot(False), spot(True)])
+    autosplit.viewer_resolution = lambda sample: [4, 4, 40]
+    views = []
+    bs.hot_splits = lambda cg, r, p, shape, view: (views.append(view), iter([spot(False), spot(True)]))[1]
     autosplit.connect = lambda sample: FakeCG()
     before = len(calls)
     assert req("/api/start", dict(sample="NGC-11", root="22", preview=True, hot="yes"))[0] == 400
@@ -280,6 +282,7 @@ def selftest():
     wait(jid, "hot")
     j = req("/api/state")[1]["jobs"][jid]
     assert len(j["candidates"]) == 2 and j["message"].startswith("1 of 2") and len(calls) == before, "finding must not edit"
+    assert views == [[4, 4, 40]], "positions must be given in the viewer's voxels"
     assert req("/api/act", dict(id=jid, action="split_at", pick=0))[0] == 409, "a cut that failed its preview"
     assert req("/api/act", dict(id=jid, action="split_at", pick=2))[0] == 409 and req("/api/act", dict(id=jid, action="split_at"))[0] == 409
     assert req("/api/act", dict(id=jid, action="split_at", pick=1))[0] == 200

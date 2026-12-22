@@ -237,9 +237,10 @@ def check_cut(cg, t, ids, g, leaves, path, min_side):
                 missing_sv=len(missing), total_sv=len(sv2l2), links=len(links), seconds=round(time.time() - t0), terminals=t)
 
 
-def hot_splits(cg, root, path, shape=None, top=5):
+def hot_splits(cg, root, path, shape=None, top=5, view=None):
     """Read-only. Find likely merge points and preview a cut at each, best first, yielding one result at a time.
-    shape(ids) -> {L2 node: {"rep_coord_nm": [x, y, z], "max_dt_nm": radius}} from the L2 cache, {} without one."""
+    shape(ids) -> {L2 node: {"rep_coord_nm": [x, y, z], "max_dt_nm": radius}} from the L2 cache, {} without one.
+    view: nm per voxel in the viewer the positions are pasted into; often finer than the segmentation's own."""
     require_latest(cg, root)
     ids, g = l2_graph(cg, root); geo = geometry(cg)
     if len(ids) < MIN_L2: raise ValueError(f"only {len(ids)} L2 nodes: too small to split (minimum {MIN_L2})")
@@ -250,9 +251,10 @@ def hot_splits(cg, root, path, shape=None, top=5):
     if not found: return
     leaves = {int(k): [int(s) for s in v] for k, v in cg.get_leaves_many(ids, stop_layer=1).items()}
     ok = {x for x in ids if len(leaves[x]) > 1}
+    res = view or geo["res"]
     for c in found:
         S, T = arm_terminals(c["source"], ok), arm_terminals(c["sink"], ok)
-        out = dict(why=c["why"], voxel=[int(v / r) for v, r in zip(c["at"], geo["res"])], res=geo["res"], of=len(found),
+        out = dict(why=c["why"], voxel=[int(v / r) for v, r in zip(c["at"], res)], res=res, of=len(found),
                    thickness=bool(data), passed=False)
         try:  # one rejected place must not hide the others
             p = check_cut(cg, pack(root, geo, pos, leaves, S, T, (len(S), len(T))), ids, g, leaves, path, MIN_L2)

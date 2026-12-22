@@ -28,6 +28,16 @@ def l2_data(sample, ids):
         return {}
 
 
+def viewer_resolution(sample):
+    """nm per voxel in Neuroglancer for this datastack, or None if CAVE can't say."""
+    from caveclient import CAVEclient
+    try:
+        client = CAVEclient(datastack_name=store.SAMPLES[sample], server_address=store.SERVER)
+        return [float(x) for x in client.info.viewer_resolution()]
+    except Exception:
+        return None
+
+
 def add(sample, root, rounds, parent, preview, hot=False):
     """Record a job and queue it. A previewed job splits without asking if its preview passes.
     A hot job only looks for likely merge points; the user picks which one to split."""
@@ -77,8 +87,9 @@ def run_preview(j):
 def run_hot(j):
     store.update(j, status="previewing", started=time.time(), message="Looking for likely merge points...")
     try:
-        found = []
-        for c in bs.hot_splits(connect(j["sample"]), int(j["root"]), store.paths(j["root"])[0], lambda ids: l2_data(j["sample"], ids)):
+        found, view = [], viewer_resolution(j["sample"])
+        shape = lambda ids: l2_data(j["sample"], ids)
+        for c in bs.hot_splits(connect(j["sample"]), int(j["root"]), store.paths(j["root"])[0], shape, view=view):
             if "error" in c:
                 c["error"] = store.brief(c["error"], 200)
             found.append(c)
@@ -88,6 +99,8 @@ def run_hot(j):
     if not found:
         return store.update(j, status="preview_failed", message="No likely merge point found. Start cuts by length instead.")
     note = "" if found[0]["thickness"] else " No L2 cache here: thickness was not used and positions are approximate."
+    if not view:
+        note += " Couldn't read Neuroglancer's voxel size, so a pasted position may land in the wrong place."
     msg = f"{sum(c['passed'] for c in found)} of {len(found)} likely merge points give a clean cut. Look at one before you split.{note}"
     store.update(j, status="hot", message=msg)
 

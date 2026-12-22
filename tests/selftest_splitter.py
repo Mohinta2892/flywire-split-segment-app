@@ -65,6 +65,8 @@ def check_hot_points():
     assert r["passed"] and r["sizes"] == [30, 30] and r["of"] == 1 and not r["thickness"] and r["terminals"]["root"] == 1, r
     shape = lambda ids: {n: {"rep_coord_nm": list(pos(cross)[n]), "max_dt_nm": 200} for n in ids}
     assert next(hot_splits(CG(), 1, path, shape))["thickness"]
+    (v,) = hot_splits(CG(), 1, path, view=[r["res"][0] / 4] * 3)  # a viewer with voxels 4x finer
+    assert v["voxel"][0] in range(4 * r["voxel"][0], 4 * r["voxel"][0] + 4) and v["res"] == [r["res"][0] / 4] * 3, v
 
 
 def selftest():
