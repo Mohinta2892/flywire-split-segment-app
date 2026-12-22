@@ -83,7 +83,7 @@ def run_split(j, no_preview):
     clean = sized and r["separated"] is True and not r["verify_error"]
     if not clean:
         msg += not_run(j)
-    store.update(j, status="not_separated" if r["separated"] is False else "split", message=msg)
+    store.update(j, status="not_separated" if r["separated"] is False else "split", message=msg, pieces=[(str(x), n) for x, n in pieces] if sized else None)
     store.record_change(
         system="CAVE",
         project=j["sample"],

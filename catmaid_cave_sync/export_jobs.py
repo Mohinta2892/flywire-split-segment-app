@@ -226,10 +226,12 @@ class ExportJobs:
 
             with self._lock:
                 elapsed = round(max(0.0, time.time() - (self._export_started_at or time.time())), 2)
-                # Keep unchecked rows unchecked; mark newly exported rows as exported and unchecked
+                # Untick every row we tried: exporting a failed one again could upload what CATMAID did save
+                tried = {str(x.get("cave_root_id", "")) for x in audit}
                 for row in self._export_plan:
-                    if str(row.get("cave_root_id", "")) in succeeded_roots:
+                    if str(row.get("cave_root_id", "")) in tried:
                         row["approve"] = False
+                    if str(row.get("cave_root_id", "")) in succeeded_roots:
                         row["exported"] = True
                 self._export_audit = audit
                 self._export_status = "done"

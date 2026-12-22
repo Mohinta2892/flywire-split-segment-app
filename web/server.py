@@ -1,5 +1,5 @@
 """The web server: the routes and the page. Start it with app.py."""
-import hmac, json, os, time
+import base64, hmac, json, os, re, time
 from http.server import BaseHTTPRequestHandler
 from urllib.parse import parse_qs, urlparse
 
@@ -15,8 +15,16 @@ def _read(name):
         return f.read()
 
 
-# One page, one request: the stylesheet and script are inlined, so only "/" needs the token.
-PAGE = _read("index.html").rstrip("\n").replace("/*style.css*/\n", _read("style.css")).replace("/*app.js*/\n", _read("app.js"))
+def _inline_fonts(text):
+    def data(m):
+        with open(os.path.join(WEB_DIR, "fonts", m.group(1)), "rb") as f:
+            return "url(data:font/woff2;base64," + base64.b64encode(f.read()).decode() + ")"
+
+    return re.sub(r"url\(fonts/([\w.-]+\.woff2)\)", data, text)
+
+
+# One page, one request: stylesheet, fonts and script are inlined, so only "/" needs the token.
+PAGE = _inline_fonts(_read("index.html").rstrip("\n").replace("/*style.css*/\n", _read("style.css"))).replace("/*app.js*/\n", _read("app.js"))
 
 AUTOSPLIT_ROUTES = {
     "/api/start": lambda d: autosplit.start(d.get("sample"), d.get("root"), d.get("preview"), d.get("rounds", 1)),
@@ -61,7 +69,7 @@ class Handler(BaseHTTPRequestHandler):
         elif url.path == "/help":
             if self.authorised(parse_qs(url.query).get("token", [""])[0]):
                 try:
-                    self.reply(200, store.help_page(), "text/html; charset=utf-8")
+                    self.reply(200, _inline_fonts(store.help_page()), "text/html; charset=utf-8")
                 except OSError:
                     self.reply(404, {"error": "The guide (end_user/guide.html) is missing"})
         elif url.path == "/api/state":

@@ -119,6 +119,7 @@ def load_existing_catmaid_trees(
             url = rm.make_url(rm.project_id, "skeletons", "in-bounding-box")
             for box in local_boxes_nm:
                 minx, miny, minz, maxx, maxy, maxz = box
+                # A box we could not search must stop the dry-run: its skeletons would look absent and be uploaded again.
                 try:
                     res = retry_call(
                         lambda b=(minx, miny, minz, maxx, maxy, maxz): rm.fetch(
@@ -132,14 +133,17 @@ def load_existing_catmaid_trees(
                                 "maxz": b[5],
                             },
                         ),
-                        retries=2,
                         stage="CATMAID in-bounding-box",
                         progress_callback=progress_callback,
                     )
-                    if isinstance(res, list):
-                        skids_set.update(int(s) for s in res)
-                except Exception:
-                    continue
+                    if not isinstance(res, list):  # CATMAID can report an error inside a normal reply
+                        raise ValueError(str(res)[:300])
+                except Exception as exc:
+                    raise RuntimeError(
+                        "Could not search CATMAID for existing skeletons, so no plan was made "
+                        f"(exporting could duplicate them). Run the dry-run again. CATMAID said: {exc}"
+                    ) from exc
+                skids_set.update(int(s) for s in res)
 
         if not skids_set:
             return {}, pd.DataFrame(columns=["skeleton_id", "node_id", "x", "y", "z", "x_nm", "y_nm", "z_nm"])
@@ -436,4 +440,4 @@ def decimate_subtree_by_slices(
         "x": out_coords[:, 0],
         "y": out_coords[:, 1],
         "z": out_coords[:, 2],
-    })
+    })

@@ -9,6 +9,13 @@ const CLS={preview_passed:'good',split:'good',preview_failed:'bad',failed:'bad',
 const el=(t,txt,c)=>{const e=document.createElement(t);if(txt!=null)e.textContent=txt;if(c)e.className=c;return e};
 const safe=f=>async()=>{try{$('err').textContent='';await f();await draw()}catch(e){$('err').textContent=e.message}};
 const btn=(txt,fn,c)=>{const b=el('button',txt,c);b.onclick=safe(fn);return b};
+/* Each ID gets a colour from its digits, the same in every table */
+const hue=id=>{let h=0;for(const c of String(id))h=(h*31+c.charCodeAt(0))>>>0;return Math.round(h*137.5)%360};
+const tint=(e,id)=>{e.style.setProperty('--h',hue(id));return e};
+const chip=id=>tint(el('span',id,'seg'),id);
+const idCell=ids=>{const td=el('td',null,'id');String(ids??'').split(/[\s,]+/).filter(Boolean).forEach(x=>td.append(chip(x)));return td};
+/* Bar showing how big each piece of a cut is, in L2 nodes */
+const sizes=pieces=>{const bar=el('div',null,'sizes');pieces.forEach(([id,n])=>{const i=tint(el('i'),id);i.style.flexGrow=n;i.title=`${id}: ${n} L2`;bar.append(i)});return bar};
 
 const tipBox=$('tooltip');let pinnedTip=null;
 function showTip(target){
@@ -37,7 +44,7 @@ const edit=(r,n)=>confirm(n>1?`Up to ${2**n-1} real edits over ${n} rounds, star
 function hint(){const n=+$('rounds').value||1;$('hint').textContent=(n>1?`Up to ${2**n-1} edits and ${2**n} large pieces. `:'')+($('preview').checked
  ?(n>1?'Each cut is previewed first and made without asking if its preview passes.':'The cut is made without asking if its preview passes.')
  :(n>1?'No previews: every cut is made without asking, after one confirmation.':'No preview: the cut is made after one confirmation.'))}
-function row(j,now,depth){const r=el('tr'),seg=el('td',null,'id'),st=el('td'),a=el('td'),n=j.rounds||1;seg.style.paddingLeft=14+depth*20+'px';seg.append((depth?'└ ':'')+j.root);
+function row(j,now,depth){const r=el('tr'),seg=el('td',null,'id'),st=el('td'),a=el('td'),n=j.rounds||1;seg.style.paddingLeft=14+Math.max(0,depth-1)*24+'px';if(depth)seg.append(el('span',null,'branch'));seg.append(chip(j.root));
  if(depth+n>1)seg.append(el('span',`Round ${depth+1} of ${depth+n}`,'round'));
  st.append(el('span',LABEL[j.status]||j.status,'s '+(CLS[j.status]||'')));
  if(CLS[j.status]=='busy')st.append(el('div',Math.round(now-j.started)+' s','time'));
@@ -46,11 +53,12 @@ function row(j,now,depth){const r=el('tr'),seg=el('td',null,'id'),st=el('td'),a=
  const m=el('td',null,'msg');m.append(el('span',j.message));
  if(j.message){const b=el('button','Copy','copy');b.title='Copy the full result, including any raw server error';
   b.onclick=()=>copyText(`${j.sample} ${j.root} ${LABEL[j.status]||j.status}\n${j.message}`+(j.detail?`\n\nFull error:\n${j.detail}`:''),b);m.append(b)}
+ if(j.pieces)m.append(sizes(j.pieces));
  r.append(el('td',j.sample),seg,st,m,a);return r}
 const selecting=()=>{const s=getSelection();return s&&!s.isCollapsed&&$('jobs').contains(s.anchorNode)};
 async function draw(){const d=await api('/api/state');if(selecting())return;const s=$('sample');if(!s.options.length)for(const x of d.samples)s.append(new Option(x,x));$('rounds').max=d.max_rounds;
  const t=$('jobs'),h=el('tr');for(const x of['Sample','Segment','Status','Result',''])h.append(el('th',x));t.replaceChildren(h);
- if(!d.jobs.length){const r=el('tr'),c=el('td','Nothing yet.','msg');c.colSpan=5;r.append(c);t.append(r)}
+ if(!d.jobs.length){const r=el('tr'),c=el('td','No jobs yet. Enter a segment ID above and press Start.','empty');c.colSpan=5;r.append(c);t.append(r)}
  const kids={};for(const j of d.jobs)(kids[j.parent]??=[]).push(j);
  const walk=(j,depth)=>{t.append(row(j,d.now,depth));(kids[j.id]||[]).forEach(c=>walk(c,depth+1))};
  d.jobs.filter(j=>j.parent==null).reverse().forEach(j=>walk(j,0))}
@@ -138,7 +146,7 @@ function drawSplitsTable(){
   const st=$('cm-splits-tbl'),sh=el('tr');
   ['Approve','CAVE Root ID','Source Skid','Sink Skids','Source / Sink Nodes','3D Preview'].forEach(x=>sh.append(el('th',x)));
   st.replaceChildren(sh);
-  if(!vis.length){const r=el('tr'),c=el('td',cmSplits.length?'No splits match your filter.':'No false merges detected (0 splits needed).','msg');c.colSpan=6;r.append(c);st.append(r);return}
+  if(!vis.length){const r=el('tr'),c=el('td',cmSplits.length?'No splits match your filter.':'No false merges detected (0 splits needed).','empty');c.colSpan=6;r.append(c);st.append(r);return}
   vis.forEach(idx=>{
     const row=cmSplits[idx];
     const r=el('tr'),cb=el('input');cb.type='checkbox';cb.checked=!!row.approve;
@@ -155,7 +163,7 @@ function drawSplitsTable(){
       }finally{pb.disabled=false}
     });
     tdAct.append(pb,out);
-    r.append(tdCb,el('td',row.target_root_id,'id'),el('td',String(row.source_skid),'id'),el('td',String(row.sink_skids),'id'),
+    r.append(tdCb,idCell(row.target_root_id),el('td',String(row.source_skid),'id'),el('td',String(row.sink_skids),'id'),
              el('td',`${row.source_nodes} / ${row.sink_nodes}`),tdAct);
     st.append(r);
   });
@@ -168,13 +176,13 @@ function drawMergesTable(){
   const mt=$('cm-merges-tbl'),mh=el('tr');
   ['Approve','CATMAID Skid','Primary Root ID','Fragment Root ID','Primary / Fragment Nodes'].forEach(x=>mh.append(el('th',x)));
   mt.replaceChildren(mh);
-  if(!vis.length){const r=el('tr'),c=el('td',cmMerges.length?'No merges match your filter.':'No false splits detected (0 merges needed).','msg');c.colSpan=5;r.append(c);mt.append(r);return}
+  if(!vis.length){const r=el('tr'),c=el('td',cmMerges.length?'No merges match your filter.':'No false splits detected (0 merges needed).','empty');c.colSpan=5;r.append(c);mt.append(r);return}
   vis.forEach(idx=>{
     const row=cmMerges[idx];
     const r=el('tr'),cb=el('input');cb.type='checkbox';cb.checked=!!row.approve;
     cb.onchange=()=>{cmMerges[idx].approve=cb.checked;const n=cmMerges.filter(x=>x.approve).length;$('cm-merges-count').textContent=`Selected: ${n} / ${cmMerges.length} (showing ${vis.length})`;updateCmCounts()};
     const tdCb=el('td');tdCb.append(cb);
-    r.append(tdCb,el('td',String(row.skeleton_id),'id'),el('td',row.primary_root_id,'id'),el('td',row.fragment_root_id,'id'),
+    r.append(tdCb,el('td',String(row.skeleton_id),'id'),idCell(row.primary_root_id),idCell(row.fragment_root_id),
              el('td',`${row.primary_nodes} / ${row.fragment_nodes}`));
     mt.append(r);
   });
@@ -210,8 +218,8 @@ function renderCatmaidTables(d){
     at.replaceChildren(ah);
     d.audit.forEach(a=>{
       const r=el('tr');
-      r.append(el('td',a.action),el('td',a.status),el('td',String(a.skeleton_id),'id'),el('td',a.old_root_id,'id'),
-               el('td',a.new_root_ids,'id'),el('td',a.error||String(a.operation_id||''),'msg'));
+      r.append(el('td',a.action),el('td',a.status),el('td',String(a.skeleton_id),'id'),idCell(a.old_root_id),
+               idCell(a.new_root_ids),el('td',a.error||String(a.operation_id||''),'msg'));
       at.append(r);
     });
   }else{$('cm-audit-wrap').classList.add('hide')}
@@ -315,7 +323,7 @@ function drawExportPlanTable(){
     rmBtn.title='Remove this operation from the dry-run plan';
     rmBtn.onclick=()=>{expPlan.splice(idx,1);drawExportPlanTable()};
     tdRm.append(rmBtn);
-    r.append(tdCb,el('td',row.cave_root_id,'id'),el('td',row.match_type),el('td',row.paired_skids,'id'),
+    r.append(tdCb,idCell(row.cave_root_id),el('td',row.match_type),el('td',row.paired_skids,'id'),
              el('td',`${row.kept_nodes} / ${row.total_nodes}`),tdName,tdRm);
     et.append(r);
   });
@@ -344,7 +352,7 @@ function renderExportTables(d){
     at.replaceChildren(ah);
     d.export_audit.forEach(a=>{
       const r=el('tr');
-      r.append(el('td',a.cave_root_id,'id'),el('td',a.status),el('td',a.resulting_skids,'id'),
+      r.append(idCell(a.cave_root_id),el('td',a.status),el('td',a.resulting_skids,'id'),
                el('td',a.fragment_names,'msg'),el('td',String(a.nodes_added)),el('td',a.annotations,'msg'),el('td',a.details,'msg'));
       at.append(r);
     });
@@ -377,7 +385,7 @@ function renderChangelog(force){
   ['Time (UTC)','Where','Project','Action','Before','After','Op ID','What Changed'].forEach(x=>h.append(el('th',x)));
   t.replaceChildren(h);
   if(!filtered.length){
-    const r=el('tr'),c=el('td',clEntries.length?'No matching entries for current filter.':'No changes recorded yet.','msg');
+    const r=el('tr'),c=el('td',clEntries.length?'No matching entries for current filter.':'No changes recorded yet.','empty');
     c.colSpan=8;r.append(c);t.append(r);return;
   }
   filtered.forEach(x=>{
@@ -390,7 +398,7 @@ function renderChangelog(force){
     cb.onclick=()=>copyText(`[${x.timestamp}] ${x.system} | ${x.project} | ${x.action} | Before: ${x.before_ids} -> After: ${x.after_ids} | Op: ${x.operation_id} | ${x.summary}`,cb);
     tdDet.append(cb);
     r.append(el('td',x.timestamp,'time'),tdSys,el('td',x.project),el('td',x.action),
-             el('td',x.before_ids,'id'),el('td',x.after_ids,'id'),el('td',x.operation_id||'-','id'),tdDet);
+             idCell(x.before_ids),idCell(x.after_ids),el('td',x.operation_id||'-','id'),tdDet);
     t.append(r);
   });
 }

@@ -1,12 +1,22 @@
 <!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Segment splitter & CATMAID proofreading</title><style>
 /*style.css*/
 </style></head><body><main>
-<div class="top"><h1>Segment splitter</h1><a id="help" class="helplink" target="_blank" rel="noopener">How to use</a></div><p class="sub">Each split or merge is a real chunkedgraph edit.</p>
+<header class="top">
+  <svg class="arbor" viewBox="0 0 92 56" aria-hidden="true">
+    <path class="stem" d="M5 28H34"/>
+    <path class="a" d="M46 24C56 18 58 9 70 9H85M62 12L70 22H80"/>
+    <path class="b" d="M46 32C56 38 58 47 70 47H85M62 44L70 34H80"/>
+    <path class="snip" d="M40 8V48"/>
+    <circle class="stem" cx="5" cy="28" r="4"/><circle class="a" cx="85" cy="9" r="4"/><circle class="a" cx="80" cy="22" r="3"/><circle class="b" cx="85" cy="47" r="4"/><circle class="b" cx="80" cy="34" r="3"/>
+  </svg>
+  <div class="title"><h1>Segment splitter</h1><p class="sub">Each split or merge is a real chunkedgraph edit.</p></div>
+  <a id="help" class="helplink" target="_blank" rel="noopener">How to use</a>
+</header>
 
 <nav class="tabs" role="tablist">
-  <button type="button" class="tab active" data-tab="auto">Length-Based Auto Split <span class="tip" tabindex="0" data-tip="Automatically cut a single large CAVE false-merge segment at its most distant endpoints without needing CATMAID tracings.">i</span></button>
-  <button type="button" class="tab" data-tab="catmaid">CATMAID &harr; CAVE Sync &amp; Export <span class="tip" tabindex="0" data-tip="Separated into 2.1 CATMAID <-> CAVE communication, 2.2 CATMAID-driven split/merging, and 2.3 CAVE to CATMAID skeleton export.">i</span></button>
-  <button type="button" class="tab" data-tab="changelog">Change Register (CAVE &amp; CATMAID) <span id="cl-badge" class="badge">0</span> <span class="tip" tabindex="0" data-tip="Persistent register of every real change applied in CAVE (splits/merges) and in CATMAID (exported skeletons, stitches, annotations).">i</span></button>
+  <button type="button" class="tab active" data-tab="auto"><span class="stain"></span><span class="name">Length-Based Auto Split<small>Cut a fused segment in two</small></span> <span class="tip" tabindex="0" data-tip="Automatically cut a single large CAVE false-merge segment at its most distant endpoints without needing CATMAID tracings.">i</span></button>
+  <button type="button" class="tab" data-tab="catmaid"><span class="stain"></span><span class="name">CATMAID &harr; CAVE Sync &amp; Export<small>Tracings and segmentation, both ways</small></span> <span class="tip" tabindex="0" data-tip="Separated into 2.1 CATMAID <-> CAVE communication, 2.2 CATMAID-driven split/merging, and 2.3 CAVE to CATMAID skeleton export.">i</span></button>
+  <button type="button" class="tab" data-tab="changelog"><span class="stain"></span><span class="name">Change Register (CAVE &amp; CATMAID)<small>Every edit, newest first</small></span> <span id="cl-badge" class="badge">0</span> <span class="tip" tabindex="0" data-tip="Persistent register of every real change applied in CAVE (splits/merges) and in CATMAID (exported skeletons, stitches, annotations).">i</span></button>
 </nav>
 
 <section id="panel-auto" class="panel active">

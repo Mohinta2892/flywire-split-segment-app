@@ -13,7 +13,7 @@ The page has three tabs: the splitter described below, **CATMAID** (export CAVE 
 | Path | Purpose |
 |---|---|
 | `app.py` | Starts the app (`--selftest`, `--config`, `--host`, `--port`) |
-| `web/` | Web server (`server.py`, Python standard library) and the page (`index.html`, `style.css`, `app.js`) |
+| `web/` | Web server (`server.py`, Python standard library) and the page (`index.html`, `style.css`, `app.js`, and two open-licence fonts in `fonts/`) |
 | `autosplit/` | Splitter tab: `splitter.py` chooses terminals, previews and executes one cut; `service.py` runs the jobs |
 | `catmaid_cave_sync/` | CATMAID tab: `service.py` (state), `projects.py` (saved profiles and clients), `guided_edits.py` (CATMAID → CAVE), `export_jobs.py` and `export/` (CAVE → CATMAID) |
 | `lib/store.py` | Shared by all tabs: config, saved jobs, change register |
@@ -25,7 +25,7 @@ The page has three tabs: the splitter described below, **CATMAID** (export CAVE 
 
 ## Run
 
-Needs Python 3.9+ and the packages in `requirements.txt`.
+Needs Python 3.10+ and the packages in `requirements.txt`.
 
 ```
 /lmb/home/mclayton/venvs/connectomics-env/bin/python app.py --selftest   # fake server, no CAVE calls

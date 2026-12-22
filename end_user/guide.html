@@ -5,222 +5,417 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>How to use the segment splitter</title>
 <style>
+@font-face{font-family:'Atkinson';src:url(fonts/atkinson-next.woff2) format('woff2');font-weight:200 800}
+@font-face{font-family:'Atkinson Mono';src:url(fonts/atkinson-mono.woff2) format('woff2');font-weight:200 800}
 *{box-sizing:border-box}
-body{font:15px/1.6 system-ui,-apple-system,"Segoe UI",sans-serif;margin:0;background:#f4f5f7;color:#1c2330}
-main{max-width:860px;margin:auto;padding:36px 20px 64px}
-h1{font-size:26px;font-weight:650;margin:0 0 4px}
-h2{font-size:18px;font-weight:650;margin:40px 0 10px;padding-top:8px}
-h3{font-size:15px;font-weight:650;margin:22px 0 6px}
-p,li{max-width:70ch}
-.lead{color:#5b6472;margin:0 0 20px;font-size:16px}
-.warn{background:#fff4f2;border:1px solid #f3c8c2;border-left:4px solid #b3261e;border-radius:8px;padding:12px 16px;margin:20px 0}
-.note{background:#fff;border:1px solid #e1e4e9;border-left:4px solid #2b59c3;border-radius:8px;padding:12px 16px;margin:16px 0}
-figure{margin:16px 0 8px}
-figure img{width:100%;height:auto;border:1px solid #e1e4e9;border-radius:10px;box-shadow:0 1px 3px #10182814;background:#fff}
-figcaption{font-size:13px;color:#5b6472;margin-top:6px}
-ol,ul{padding-left:22px}li{margin:4px 0}
-code,kbd{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:13px;background:#eceef1;border-radius:4px;padding:1px 5px}
-pre{background:#1c2330;color:#e8ebf0;border-radius:8px;padding:12px 14px;overflow-x:auto;font-size:13px}
-pre code{background:none;color:inherit;padding:0}
-table{border-collapse:collapse;width:100%;background:#fff;border:1px solid #e1e4e9;border-radius:10px;overflow:hidden;font-size:14px;margin:10px 0}
-th,td{text-align:left;vertical-align:top;padding:9px 12px;border-bottom:1px solid #eceef1}
-th{font-size:12px;font-weight:600;color:#5b6472;background:#fafbfc}tr:last-child td{border-bottom:0}
-.s{display:inline-block;padding:1px 9px;border-radius:999px;background:#eceef1;font-size:12px;font-weight:500;white-space:nowrap}
-.good{background:#dcf3e3;color:#17663a}.bad{background:#fbe2e0;color:#98211a}.busy{background:#fdf0c8;color:#7a5600}
-nav.toc{background:#fff;border:1px solid #e1e4e9;border-radius:10px;padding:12px 18px;margin:20px 0}
-nav.toc ol{margin:4px 0}nav.toc a{color:#2b59c3;text-decoration:none}nav.toc a:hover{text-decoration:underline}
-@media (max-width:600px){main{padding:24px 16px 48px}td,th{padding:8px}}
+html{scroll-behavior:smooth}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+body{font:16px/1.6 'Atkinson',system-ui,sans-serif;margin:0;background:#eef2f0;color:#132b33}
+.page{display:grid;grid-template-columns:250px minmax(0,1fr);gap:24px;max-width:1120px;margin:auto;padding:20px 18px 60px}
+header{grid-column:1/-1;background:#102930;color:#fff;border-radius:18px;padding:22px 24px}
+h1{font-size:28px;line-height:1.2;margin:0 0 6px}
+header p{margin:0;color:#cfe0dc}
+nav{position:sticky;top:12px;align-self:start;max-height:calc(100vh - 24px);overflow:auto;background:#fff;border-radius:14px;padding:14px 16px;font-size:15px}
+nav b{display:block;margin:12px 0 2px;font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:var(--accent,#4c6268)}
+nav strong{font-size:16px}
+nav a{display:block;padding:4px 0 4px 10px;border-left:3px solid var(--accent,#b9c9c5);margin:3px 0;color:#132b33;text-decoration:none}
+nav a:hover{background:#eef2f0;text-decoration:underline}
+main{min-width:0}
+section{background:#fff;border-radius:14px;border-top:5px solid var(--accent,#4c6268);padding:18px 24px;margin:0 0 20px;scroll-margin-top:12px}
+.cut{--accent:#a92c66}.trace{--accent:#0b6f68}.log{--accent:#8f5b06}
+.where{margin:0;font-size:13px;font-weight:700;color:var(--accent,#4c6268)}
+h2{font-size:22px;line-height:1.25;margin:2px 0 8px}
+h3{font-size:16px;margin:22px 0 6px;color:var(--accent,#4c6268)}
+a{color:#0b6f68}
+p,ul,ol{margin:8px 0}li{margin:4px 0}
+.warn{background:#fbe5e2;border-radius:12px;padding:10px 16px;margin:0 0 12px}
+section .warn{margin:12px 0}
+.example{background:#f1f6f5;border:1px dashed #9db5b0;border-radius:12px;padding:4px 16px 10px;margin:8px 0}
+.tree,.tree ul{list-style:none;padding-left:18px;border-left:2px solid #9db5b0}
+table{border-collapse:collapse;width:100%;font-size:15px;margin:8px 0;background:#fff}
+th,td{border:1px solid #d7e1de;padding:8px 10px;text-align:left;vertical-align:top}th{background:#f6f9f8}
+figure{margin:14px 0}img{display:block;max-width:100%;height:auto;border:1px solid #d7e1de;border-radius:12px}
+figcaption{font-size:14px;color:#4c6268;margin-top:4px}
+code,pre{font:14px/1.5 'Atkinson Mono',ui-monospace,Menlo,Consolas,monospace;background:#e1e9e7;border-radius:6px}
+code{padding:1px 5px;overflow-wrap:anywhere}pre{padding:10px 14px;overflow-x:auto}pre code{padding:0;overflow-wrap:normal}
+.top{margin:18px 0 0;font-size:14px}
+@media(max-width:860px){.page{display:block}header{margin-bottom:16px}nav{position:static;max-height:none;margin-bottom:20px}section{padding:14px 16px}.scroll{overflow-x:auto}}
+@media print{nav,.top{display:none}.page{display:block}section{border-radius:0}}
 </style>
 </head>
 <body>
-<main>
+<div class="page">
+
+<header>
 <h1>How to use the segment splitter</h1>
-<p class="lead">Proofread CAVE segmentations by cutting large false merges (<strong>Length-Based Auto Split</strong>), running bidirectional proofreading and skeleton export between CATMAID and CAVE (<strong>CATMAID-Driven Split &amp; Merge</strong>), and auditing every edit in the <strong>Change Register</strong>.</p>
+<p>Fix neurons in <strong>CAVE</strong> (the shared, computer-made 3D map of the cells) and copy them to <strong>CATMAID</strong> (the tracing tool).</p>
+</header>
 
-<div class="warn"><strong>Every split, merge, or CATMAID upload is a real, permanent edit</strong> to the shared segmentation or skeleton database. Always check previews or dry-run plans before executing edits.</div>
+<nav id="menu">
+<strong>What do you want to do?</strong>
+<div class="cut"><b>Tab: Length-Based Auto Split</b>
+<a href="#split">1. Split a merged segment</a>
+<a href="#progress">2. Follow a split and read the result</a></div>
+<div class="trace"><b>Tab: CATMAID &harr; CAVE</b>
+<a href="#connect">3. Connect your CATMAID project</a>
+<a href="#plan">4. Find what to fix from your tracings</a>
+<a href="#export">5. Copy a neuron into CATMAID</a></div>
+<div class="log"><b>Tab: Change Register</b>
+<a href="#register">6. See what was changed</a></div>
+<div><b>Help</b>
+<a href="#stop">Undo, stop and other problems</a>
+<a href="#words">Words used here</a>
+<a href="#setup">Setup (who runs the app)</a></div>
+</nav>
 
-<nav class="toc"><strong>Contents</strong>
-<ol>
-<li><a href="#open">Open the app</a></li>
-<li><a href="#split">Tab 1: Split a segment (Length-Based Auto Split)</a></li>
-<li><a href="#rounds">Tab 1: Cut into more pieces with rounds</a></li>
-<li><a href="#progress">Tab 1: Follow the progress</a></li>
-<li><a href="#catmaid-setup">Tab 2: CATMAID-Driven Split &amp; Merge — First-time setup</a></li>
-<li><a href="#catmaid-batch">Tab 2: Preview and execute a CATMAID batch (CATMAID &rarr; CAVE)</a></li>
-<li><a href="#cave-export">Tab 2: Export CAVE skeletons to CATMAID (CAVE &rarr; CATMAID)</a></li>
-<li><a href="#changelog">Tab 3: Change Register (CAVE &amp; CATMAID)</a></li>
-<li><a href="#deploy">Deployment &amp; configuration examples</a></li>
-<li><a href="#problems">When something goes wrong</a></li>
-<li><a href="#know">Good to know</a></li>
-</ol></nav>
+<main>
 
-<h2 id="open">1. Open the app</h2>
-<p>The app runs on the lab's GPU server (or locally on your workstation). Whoever starts it gets a link that looks like this:</p>
-<pre><code>http://127.0.0.1:8765/?token=y8F6Vic…</code></pre>
-<p>To open it from your own computer when it runs on a remote server, first connect with an SSH tunnel, then open the link in your browser:</p>
-<pre><code>ssh -N -L 8765:127.0.0.1:8765 &lt;server&gt;</code></pre>
+<div class="warn"><strong>Splits change the real, shared data.</strong> When you click <strong>Start</strong> and the test passes, the app makes the cut at once. It does not ask again.</div>
+<div class="warn"><strong>Not working yet:</strong> making splits and merges from CATMAID (section 4). <strong>Do not use Auto-stitch into Master</strong> (section 5).<br>This guide was written from the program code. It was not tested with real CAVE or CATMAID servers. All numbers in the examples are made up.</div>
+
+<section id="split" class="cut">
+<p class="where">Tab: Length-Based Auto Split</p>
+<h2>1. Split a merged segment</h2>
+<p>Cuts one segment into two large pieces. Use it when a large segment holds neurons that are wrongly joined. The app cuts between parts that are far apart. It does not know the biology, so <strong>always check the result.</strong></p>
+
+<h3>Before you start</h3>
 <ul>
-<li><strong>The token in the link is a password.</strong> Anyone with the link can make edits with the server's CAVE and CATMAID accounts, so don't share it or paste it in chat.</li>
-<li><strong>The link changes every time the app restarts.</strong> If the page says "Missing or wrong token", copy the new link printed in the terminal.</li>
-<li>Switch between <strong>Length-Based Auto Split</strong>, <strong>CATMAID-Driven Split &amp; Merge</strong>, and <strong>Change Register (CAVE &amp; CATMAID)</strong> using the three tabs below the page title.</li>
-<li>Click <strong>How to use</strong> at the top right of the app at any time to open this guide.</li>
+<li>Open the link from the person who runs the app.</li>
+<li>Have the segment's number (its <em>root ID</em>) ready.</li>
 </ul>
 
-<h2 id="split">2. Tab 1: Split a segment (Length-Based Auto Split)</h2>
-<figure>
-<img src="screenshots/form.png" alt="The start form: Sample menu set to Parker-Goog, a segment ID typed in, Rounds set to 2, Preview first ticked, and the Start button.">
-<figcaption>The start form, filled in for a two-round split.</figcaption>
-</figure>
+<h3>Do this</h3>
 <ol>
-<li><strong>Sample:</strong> choose the dataset the segment belongs to.</li>
-<li><strong>Segment:</strong> paste one segment (root) ID, for example from Neuroglancer. Only digits are accepted.</li>
-<li><strong>Rounds:</strong> leave it at <code>1</code> to cut the segment into two pieces. See <a href="#rounds">rounds</a> to cut further.</li>
-<li><strong>Preview first:</strong> leave it ticked. The app then checks the cut with a read-only preview and only makes the edit if the preview passes. You won't be asked to confirm.</li>
-<li>Click <strong>Start</strong>. The job appears under <strong>Progress</strong>.</li>
+<li><strong>Sample</strong>: choose the dataset.</li>
+<li><strong>Segment</strong>: paste one root ID (digits only).</li>
+<li><strong>Rounds</strong>: keep 1 for a single cut. Each extra round cuts again the two large pieces from the round before (up to 6).</li>
+<li>Keep <strong>Preview first</strong> ticked. The app then tests each cut before making it.</li>
+<li>Click <strong>Start</strong>, then follow it under <strong>Progress</strong> (section 2).</li>
+<li>Check the new IDs in Neuroglancer (the 3D viewer).</li>
 </ol>
-<div class="note"><strong>Unticking "Preview first"</strong> skips the check and makes the edit straight away, after one confirmation. A bad cut then only shows up after the edit, so keep the preview on unless you have a reason not to.</div>
+<figure><img src="screenshots/form.png" alt="The auto-splitter form, with Sample, Segment, Rounds, Preview first and Start"></figure>
 
-<h2 id="rounds">3. Tab 1: Cut into more pieces with rounds</h2>
-<p>Each cut gives two large pieces. With more than one round, the app keeps going and cuts each of those pieces again:</p>
-<table>
-<tr><th>Rounds</th><th>What happens</th><th>Edits at most</th><th>Large pieces</th></tr>
-<tr><td>1</td><td>A &rarr; B + C</td><td>1</td><td>2</td></tr>
-<tr><td>2</td><td>then B &rarr; B0 + B1 and C &rarr; C0 + C1</td><td>3</td><td>4</td></tr>
-<tr><td>3</td><td>then each of those again</td><td>7</td><td>8</td></tr>
-</table>
-<p>The hint under the form shows these numbers before you start. The maximum is 6 rounds. Every cut in the tree gets its own preview, and a branch stops on its own if its preview fails or a piece is too small (under 10 L2 nodes). The other branches carry on.</p>
-
-<h2 id="progress">4. Tab 1: Follow the progress</h2>
-<figure>
-<img src="screenshots/progress.png" alt="The Progress table, listing jobs with their sample, segment, status and result. A two-round split shows its two pieces nested underneath it.">
-<figcaption>Example progress. The two-round split at the top shows its two pieces nested underneath it. One is done, and the other is still previewing.</figcaption>
-</figure>
-<p>The newest jobs are at the top, and pieces from later rounds are nested under the segment they came from. The page updates itself every few seconds.</p>
-<table>
-<tr><th>Status</th><th>Meaning</th><th>Was anything edited?</th></tr>
-<tr><td><span class="s busy">Queued</span> <span class="s busy">Previewing</span></td><td>Waiting, or checking the cut. Up to 4 jobs run at once.</td><td>No</td></tr>
-<tr><td><span class="s busy">Splitting</span></td><td>The edit is being made. It takes from about 15 s for small segments to about 3 min for very large ones.</td><td>In progress</td></tr>
-<tr><td><span class="s good">Split</span></td><td>Done. The result lists the operation number (<em>Op</em>) and the new segment IDs, largest first, with their sizes in L2 nodes.</td><td>Yes</td></tr>
-<tr><td><span class="s bad">Preview failed</span></td><td>The preview found that the cut wouldn't be good enough, so it wasn't made. The result shows what the cut would have given.</td><td>No</td></tr>
-<tr><td><span class="s bad">Failed</span></td><td>Something went wrong before the edit. The result says what.</td><td>No</td></tr>
-<tr><td><span class="s bad">Split, sides not separated</span></td><td>The edit was made, but the two sides are still connected.</td><td>Yes</td></tr>
-<tr><td><span class="s bad">Outcome unknown</span></td><td>The request failed, but the edit may still have applied. See below.</td><td>Maybe</td></tr>
-</table>
-<p>Every result has a <strong>Copy</strong> button. It copies the sample, segment, status and full message, including the complete server error if there was one. Use it when you report a problem.</p>
-
-<h2 id="catmaid-setup">5. Tab 2: CATMAID-Driven Split &amp; Merge — First-time setup</h2>
-<p>Use the <strong>CATMAID-Driven Split &amp; Merge</strong> tab to compare traced CATMAID skeletons against CAVE segmentations, split false merges where one CAVE segment overlaps multiple CATMAID skeletons, merge false splits where one CATMAID skeleton spans multiple CAVE segments, and export proofread CAVE segments back into CATMAID.</p>
-<p>Your CAVE login is read automatically from your saved local CAVE secret (<code>CAVEclient().auth</code>), and sample names/datastacks are inherited from <code>config.json</code>. The <strong>first time</strong> you work with a sample (for example, <code>Parker-Goog</code> or <code>Parker_LSD</code>):</p>
-<ol>
-<li>Select the sample in <strong>Sample / Project Profile</strong>. The setup panel opens automatically if the project has not been saved yet.</li>
-<li>Enter your base <strong>CATMAID Server URL</strong> (without <code>?pid=...</code>), numeric <strong>CATMAID Project ID</strong>, and your 40-character <strong>CATMAID API Token</strong> (in CATMAID: click your username top-right &rarr; <em>API token</em>).</li>
-<li>If your CATMAID server displays a browser login popup before the page loads (front-door HTTP Basic Auth), also enter your <strong>HTTP User</strong> and <strong>HTTP Password</strong>. Otherwise leave both blank.</li>
-<li>Click <strong>1. Verify Connection &amp; Query</strong>. The app authenticates with both servers and detects the CAVE segmentation resolution (e.g., <code>16,16,16</code> nm) and available CATMAID stacks.</li>
-<li>Confirm or enter the <strong>CATMAID Resolution (x,y,z nm)</strong> (e.g., <code>8,8,16</code>) and coordinate unit (<code>nm</code> for standard CATMAID projects), then click <strong>2. Save Project Profile</strong>.</li>
-</ol>
-<div class="note"><strong>Saved locally:</strong> Your CATMAID credentials and volume resolutions are stored in <code>.cave_catmaid_config.json</code>. On all subsequent runs, selecting that sample loads everything automatically.</div>
-
-<h2 id="catmaid-batch">6. Tab 2: Preview and execute a CATMAID batch (CATMAID &rarr; CAVE)</h2>
-<ol>
-<li><strong>Load Skeletons:</strong> choose <strong>CATMAID Annotation</strong> (for example, an annotation covering a batch of neurons) or enter comma-separated <strong>Skeleton IDs</strong>.</li>
-<li><strong>Min Nodes / Side:</strong> rows where either side has fewer internal nodes than this threshold (default <code>3</code>) are left unchecked in the approval tables so minor boundary jitter does not trigger unwanted edits.</li>
-<li>Click <strong>Download &amp; Build Dry-Run Plan</strong>. The app downloads skeletons locally as SWC files (cached under <code>data/catmaid_skeletons/&lt;project&gt;/</code>), strips out end (leaf) nodes while keeping all remaining manually placed nodes, and maps coordinates to live CAVE root IDs. Tick <strong>Re-download SWCs</strong> if skeletons were updated in CATMAID.</li>
-<li><strong>Review the triage plan:</strong>
+<h3>Example: two rounds</h3>
+<div class="example">
+<p>You paste <code>720575940621039145</code>, set <strong>Rounds</strong> to 2 and click <strong>Start</strong>. The first cut gives two pieces. Each is then cut again, so you can end with up to 4 pieces:</p>
+<ul class="tree">
+<li><code>720575940621039145</code> (what you pasted)
 <ul>
-<li><strong>Clean 1-to-1:</strong> skeletons that already match a single CAVE segment with no overlaps from other skeletons.</li>
-<li><strong>Planned Splits:</strong> CAVE root IDs overlapped by two or more CATMAID skeletons. Uncheck any row you want to skip.</li>
-<li><strong>Planned Merges:</strong> CATMAID skeletons spanning two or more CAVE root IDs. Uncheck any row you want to skip.</li>
+<li><code>720575940634823011</code>, 5230 L2: cut again
+<ul><li><code>720575940640112904</code>, 3904 L2</li><li><code>720575940640113377</code>, 1326 L2</li></ul></li>
+<li><code>720575940634823278</code>, 3110 L2: cut again</li>
+</ul></li>
 </ul>
-</li>
-<li><strong>Inspect a cut in 3D:</strong> click <strong>Preview 3D</strong> on any row in <strong>Planned Splits</strong> to run a read-only CAVE <code>preview_split</code> and open a <strong>Neuroglancer</strong> link showing source nodes in green and sink nodes in red.</li>
-<li>Click <strong>Execute Approved Splits &amp; Merges in CAVE</strong>. The app executes all checked <strong>splits first</strong>, refreshes live CAVE root IDs, and then executes all checked <strong>merges</strong> using the closest pair of internal skeleton nodes between fragments.</li>
-</ol>
+</div>
+<div class="scroll"><table>
+<tr><th>Rounds</th><th>Cuts (at most)</th><th>Pieces (at most)</th></tr>
+<tr><td>1</td><td>1</td><td>2</td></tr>
+<tr><td>2</td><td>3</td><td>4</td></tr>
+<tr><td>6</td><td>63</td><td>64</td></tr>
+</table></div>
 
-<h2 id="cave-export">7. Tab 2: Export CAVE skeletons to CATMAID (CAVE &rarr; CATMAID)</h2>
-<p>In Section <strong>2. CAVE &rarr; CATMAID</strong>, you can skeletonize proofread CAVE segments using multi-CPU <strong>Kimimaro TEASAR + navis</strong> (heal &rarr; smooth &rarr; resample) and upload missing branches directly into CATMAID without duplicating existing manual tracings:</p>
-<ol>
-<li><strong>CAVE Root IDs:</strong> paste one or more proofread CAVE segment IDs (comma, space, or newline separated).</li>
-<li><strong>Neuron / Batch Name &amp; Target CATMAID Annotations:</strong> enter a base neuron name (e.g., <code>KC</code>) and comma-separated CATMAID annotations (e.g., <code>KC, KC1, RIGHT</code>). CATMAID's Neuron Name Service automatically renders annotations alongside the neuron name.</li>
-<li><strong>Kimimaro MIP, Parallel CPUs &amp; Resample (nm):</strong> choose the downsampling level (<code>3</code> for finer branches, <code>4</code> for faster whole-cell runs), number of parallel CPU workers (default <code>4</code>), and target spacing (default <code>128 nm</code>).</li>
-<li><strong>Twig Prune (nm) &amp; Tip Trim (nm):</strong> branches shorter than <strong>Twig Prune</strong> (default <code>1000 nm</code>) are removed as surface noise, including real ones. <strong>Tip Trim</strong> (default <code>100 nm</code>) then shortens each remaining end so it stops inside the neuron instead of touching its outline. Set either to <code>0</code> to turn it off.</li>
-<li><strong>Your settings are remembered:</strong> the method and number fields start with the values you last used in this browser. Hover over <strong>i</strong> to see each default, or clear a number field to return to it.</li>
-<li><strong>Cut Buffer (nm) &amp; Z-Slice Step:</strong> any skeleton node within <strong>Cut Buffer</strong> (default <code>400 nm</code>) of an existing CATMAID skeleton in that local neighborhood is cut away so manual backbones and synapses are never overwritten. <strong>Z-Slice Step</strong> (default <code>4</code>) thins smooth unbranched tracts while keeping all branch points and tips.</li>
-<li>Click <strong>Build Export Dry-Run Plan</strong> to inspect match types (<em>0-Match (New)</em>, <em>1-to-1 Match</em>, or <em>1-to-Many</em>), node counts, and editable fragment names.</li>
-<li>Click <strong>Export Approved Skeletons to CATMAID</strong>. With <strong>Auto-stitch into Master</strong> ticked, new branches join directly onto your paired CATMAID skeleton.</li>
-</ol>
-
-<h2 id="changelog">8. Tab 3: Change Register (CAVE &amp; CATMAID)</h2>
-<p>The <strong>Change Register (CAVE &amp; CATMAID)</strong> tab records every real edit applied across both databases so the lab has a single place to see <strong>where</strong> (CAVE or CATMAID) and <strong>what</strong> changed:</p>
+<h3>When does a test pass?</h3>
+<p>All of these must be true:</p>
 <ul>
-<li><strong>CAVE entries:</strong> logs every <em>Auto Split</em>, <em>CATMAID-Driven Split</em>, and <em>CATMAID-Driven Merge</em> with the project, datastack, before/after root IDs, and chunkedgraph <strong>Op ID</strong>.</li>
-<li><strong>CATMAID entries:</strong> logs every <em>Skeleton Export &amp; Stitch</em> with the source CAVE root ID, resulting CATMAID skeleton ID(s), fragment names, added node count, and applied annotations.</li>
-<li><strong>Filtering &amp; export:</strong> filter by system (<em>All</em>, <em>CAVE Only</em>, or <em>CATMAID Only</em>) or search by root ID, skeleton ID, Op ID, or annotation. Click <strong>Download CSV</strong> at any time; the register is also saved automatically on disk at <code>outputs/change_register.csv</code> and <code>outputs/change_register.json</code>.</li>
+<li>CAVE allows the cut.</li>
+<li>The two sides come fully apart.</li>
+<li>At most 1% of the material is missing.</li>
+<li>The smaller side has at least 10% of the segment.</li>
+</ul>
+<p>If you untick <strong>Preview first</strong>, you confirm once. Then all cuts are made with no test.</p>
+<p class="top"><a href="#menu">&uarr; Menu</a></p>
+</section>
+
+<section id="progress" class="cut">
+<p class="where">Tab: Length-Based Auto Split, under Progress</p>
+<h2>2. Follow a split and read the result</h2>
+<p>The list shows every job, newest first. Pieces from later rounds appear under the segment they came from. It updates by itself (but not while you have text selected in it).</p>
+<figure><img src="screenshots/progress.png" alt="The job list: a split segment, its two pieces below it, and a failed test"><figcaption>The example from section 1: the first piece is split again, the second is still being cut. At the bottom, another segment whose test failed.</figcaption></figure>
+<p>Each ID has its own colour dot, the same in every table of the app. The bar under a result shows how big each piece is compared with the other. <strong>Copy</strong> copies the result and the full error, to send to the person who runs the app.</p>
+
+<h3>What each status means</h3>
+<div class="scroll"><table>
+<tr><th>Status</th><th>Meaning</th><th>Data changed?</th></tr>
+<tr><td><strong>Queued</strong>, <strong>Previewing</strong></td><td>Waiting, or testing the cut. Up to 4 jobs run at once.</td><td>No</td></tr>
+<tr><td><strong>Splitting</strong></td><td>Making the cut. This can take minutes.</td><td>Happening now</td></tr>
+<tr><td><strong>Split</strong></td><td>Done. <strong>Result</strong> shows the edit number (<em>Op</em>), the new IDs and their sizes (in L2 nodes).</td><td>Yes</td></tr>
+<tr><td><strong>Split, sides not separated</strong></td><td>The edit was made, but the two sides are still joined.</td><td>Yes</td></tr>
+<tr><td><strong>Preview failed</strong></td><td>The test was not good enough. No cut.</td><td>No</td></tr>
+<tr><td><strong>Preview passed</strong></td><td>Normally goes on to <strong>Splitting</strong> by itself. If it stays, the <strong>Split</strong> button makes the cut.</td><td>Not yet</td></tr>
+<tr><td><strong>Failed</strong></td><td>Stopped before the edit. <strong>Result</strong> says why.</td><td>No</td></tr>
+<tr><td><strong>Outcome unknown</strong></td><td>Something broke during the edit.</td><td>Maybe</td></tr>
+</table></div>
+
+<h3>Example: why a test failed</h3>
+<div class="example">
+<p><code>Would give 4012 / 188 L2 (61 on both sides, 14 on neither). Missing supervoxels 2 of 5120, links between sides 9, 17 s.</code></p>
+<p>Nothing was cut, for two reasons: the smaller side is under 10% of the segment, and the two sides are still linked (<em>links between sides 9</em>). You may need to split this one by hand.</p>
+</div>
+
+<h3>If something goes wrong</h3>
+<div class="scroll"><table>
+<tr><th>You see</th><th>What to do</th></tr>
+<tr><td><strong>Outcome unknown</strong></td><td>Wait a few minutes, then click <strong>Re-check</strong>. It only asks if the ID is out of date. If yes, you get <strong>Split</strong> (even if a colleague made the change). If no, you get <strong>Failed</strong>; wait longer before you try again, because the edit could still happen.</td></tr>
+<tr><td><em>"not the latest root"</em></td><td>The segment was already edited. The message lists the new IDs. Use the right one.</td></tr>
+<tr><td><em>"too small to split"</em></td><td>It has fewer than 10 L2 nodes. There is nothing to do here.</td></tr>
+<tr><td><em>"checks failed"</em></td><td>The cut was made. Look at it in Neuroglancer.</td></tr>
+<tr><td>A few tiny fragments after a cut</td><td>This can happen. The test does not show them.</td></tr>
+<tr><td>One branch stopped, others went on</td><td>To continue it, start a new job with that piece's ID.</td></tr>
+</table></div>
+<p class="top"><a href="#menu">&uarr; Menu</a></p>
+</section>
+
+<section id="connect" class="trace">
+<p class="where">Tab: CATMAID &harr; CAVE Sync &amp; Export, part 2.1</p>
+<h2>3. Connect your CATMAID project</h2>
+<p>Tells the app how to reach your CATMAID project. Do it once per project, and again when your token or password changes. Sections 4 and 5 need it.</p>
+
+<h3>Do this</h3>
+<ol>
+<li>Choose a sample in <strong>Sample / Project Profile</strong>, or <strong>+ Custom Project</strong> for a new dataset. A new one opens the form. For a saved one, click <strong>Edit Connection / Resolution Setup</strong>.</li>
+<li>Fill in the form (see the example below).</li>
+<li>Click <strong>1. Verify Connection &amp; Query</strong>.</li>
+<li>Check <strong>CATMAID Stack</strong> (the image set), the two resolutions and <strong>CATMAID Coord Unit</strong> (almost always <code>nm</code>).</li>
+<li>Click <strong>2. Save Project Profile</strong>. The top of the tab then says <strong>Active:</strong> and your project name.</li>
+</ol>
+
+<h3>Example</h3>
+<div class="example">
+<p>In your browser, CATMAID's address is <code>https://catmaid.example.org/?pid=15</code></p>
+<div class="scroll"><table>
+<tr><th>Box</th><th>Type this</th></tr>
+<tr><td><strong>CATMAID Server URL</strong></td><td><code>https://catmaid.example.org</code> (the address without <code>?pid=&hellip;</code>)</td></tr>
+<tr><td><strong>CATMAID Project ID</strong></td><td><code>15</code> (the number after <code>pid=</code>; the box starts at 15, so check it)</td></tr>
+<tr><td><strong>CATMAID API Token</strong></td><td>Your secret key. In CATMAID, click your user name (top right), then <em>API token</em>.</td></tr>
+<tr><td><strong>HTTP User</strong>, <strong>HTTP Password</strong></td><td>Only if a login window pops up before CATMAID opens.</td></tr>
+<tr><td><strong>CATMAID Resolution (x,y,z nm)</strong></td><td>Size of one image pixel and slice, for example <code>8,8,16</code>. Use your stack's numbers.</td></tr>
+<tr><td><strong>Project Name</strong></td><td>For a sample from the menu, keep its name.</td></tr>
+<tr><td><strong>CAVE Datastack</strong>, <strong>CAVE Server URL</strong>, <strong>CAVE Resolution</strong></td><td>Usually filled already.</td></tr>
+</table></div>
+</div>
+<figure><img src="screenshots/catmaid.png" alt="The connection form on the CATMAID tab"></figure>
+<p>The profile is saved for next time. Later, an empty token or password box keeps the saved one.</p>
+
+<h3>If something goes wrong</h3>
+<div class="scroll"><table>
+<tr><th>You see</th><th>What to do</th></tr>
+<tr><td><em>"Verifying&hellip;"</em> never ends</td><td>Red errors from this part appear in part 2.2. Click <strong>All Modules (2.1 &ndash; 2.3)</strong> and look there.</td></tr>
+<tr><td>Plans that make no sense</td><td>Check the resolutions. A wrong one makes every plan wrong.</td></tr>
+</table></div>
+<p class="top"><a href="#menu">&uarr; Menu</a></p>
+</section>
+
+<section id="plan" class="trace">
+<p class="where">Tab: CATMAID &harr; CAVE Sync &amp; Export, part 2.2</p>
+<h2>4. Find what to fix from your tracings</h2>
+<p>Finds places where CAVE disagrees with your CATMAID skeletons, and gives you a to-do list.</p>
+<div class="warn"><strong>Only the list can be used.</strong> <strong>Preview 3D</strong> and <strong>Execute Approved Splits &amp; Merges in CAVE</strong> do not work yet. Make the fixes yourself in your usual proofreading tool.</div>
+
+<h3>Do this</h3>
+<ol>
+<li>Choose your saved project in <strong>Sample / Project Profile</strong>.</li>
+<li><strong>Load Skeletons By</strong>: <strong>CATMAID Annotation</strong> or <strong>Skeleton IDs (comma-separated)</strong>.</li>
+<li><strong>Annotation or Skeleton IDs</strong>: type the annotation (exact spelling) or the numbers.</li>
+<li>Keep <strong>Min Nodes / Side</strong> at 3: a skeleton counts in a segment only if it has at least this many points there.</li>
+<li>Tick <strong>Re-download SWCs</strong> if you changed a tracing. Otherwise the app uses its saved copy.</li>
+<li>Click <strong>Download &amp; Build Dry-Run Plan</strong>. This changes nothing.</li>
+</ol>
+
+<h3>Example</h3>
+<div class="example">
+<p>You type the annotation <code>MBON_i1</code>. It has three skeletons: 1001, 1002 and 1003.</p>
+<div class="scroll"><table>
+<tr><th>What is in CAVE</th><th>What the list says</th><th>What to do</th></tr>
+<tr><td>1001 and 1002 are both inside segment <code>&hellip;9145</code></td><td><strong>Planned Splits</strong>: Source Skid 1001 (most points), Sink Skids 1002</td><td>Separate the two neurons.</td></tr>
+<tr><td>1003 runs through segments <code>&hellip;3011</code> and <code>&hellip;3278</code></td><td><strong>Planned Merges</strong>: Primary Root ID <code>&hellip;3011</code> (most points), Fragment Root ID <code>&hellip;3278</code></td><td>Join the two segments.</td></tr>
+</table></div>
+</div>
+<p>Above the two tables you also get counts: <strong>Skeletons Loaded</strong>, <strong>Clean 1-to-1</strong> (skeletons that lie in one segment), <strong>Planned Splits</strong> and <strong>Planned Merges</strong>. You can filter each table. The app ignores the end points of skeletons, because they often poke into a neighbour cell.</p>
+
+<h3>If something goes wrong</h3>
+<div class="scroll"><table>
+<tr><th>You see</th><th>What to do</th></tr>
+<tr><td><em>"Plan failed"</em></td><td>Check the annotation or IDs, your token and the resolution.</td></tr>
+<tr><td>A suggestion that looks wrong</td><td>Check the tracing. A tracing mistake gives a wrong suggestion.</td></tr>
+<tr><td><strong>Preview 3D</strong> stays at <em>"Querying CAVE&hellip;"</em></td><td>This button does not work yet.</td></tr>
+<tr><td><em>FAILED</em> in the <strong>Execution Audit Log</strong></td><td><strong>Execute</strong> does not work yet.</td></tr>
+</table></div>
+<p class="top"><a href="#menu">&uarr; Menu</a></p>
+</section>
+
+<section id="export" class="trace">
+<p class="where">Tab: CATMAID &harr; CAVE Sync &amp; Export, part 2.3</p>
+<h2>5. Copy a neuron from CAVE into CATMAID</h2>
+<p>Turns segments into CATMAID skeletons. It aims to upload only the parts not traced yet. Use it when a segment is proofread in CAVE. <strong>Try one neuron first</strong> and look at it in CATMAID.</p>
+
+<h3>Before you start</h3>
+<ul>
+<li>Your project is connected (section 3).</li>
+<li>Have the root IDs of the segments ready. Use the newest IDs.</li>
 </ul>
 
-<h2 id="deploy">9. Deployment &amp; configuration examples</h2>
-<p>Use these examples when setting up the app on a new workstation or lab server.</p>
+<h3>Do this</h3>
+<ol>
+<li>Choose your saved project in <strong>Sample / Project Profile</strong>.</li>
+<li><strong>CAVE Root IDs</strong>: one or more (separate with commas, spaces or new lines).</li>
+<li><strong>Neuron / Batch Name</strong> (optional): the name for new skeletons.</li>
+<li><strong>Target CATMAID Annotations</strong> (optional): tags for the upload, like <code>KC, RIGHT</code>.</li>
+<li>Leave <strong>Auto-stitch into Master</strong> unticked.</li>
+<li>Click <strong>Build Export Dry-Run Plan</strong> and wait. Nothing is uploaded yet.</li>
+<li>Check the table. Untick rows or edit names (no commas inside a name).</li>
+<li>Click <strong>Export Approved Skeletons to CATMAID</strong> and confirm.</li>
+<li>Read the <strong>CATMAID Export Log</strong>: <em>SUCCESS</em> or <em>FAILED</em>, the skeleton numbers (SKIDs), points added and details.</li>
+</ol>
 
-<h3>Example A: Fresh installation &amp; CAVE authentication</h3>
-<pre><code>git clone &lt;repo-url&gt;
-cd &lt;repo-folder&gt;
-python3 -m venv .venv
+<h3>Example</h3>
+<div class="example">
+<p>You paste three root IDs, type <code>KC</code> as the name and <code>KC, RIGHT</code> as annotations, and build the plan:</p>
+<div class="scroll"><table>
+<tr><th>Segment</th><th>Match Type</th><th>Kept / Total Nodes</th><th>Name</th><th>What it means</th></tr>
+<tr><td><code>&hellip;2904</code></td><td>1-to-1 Match</td><td>412 / 630</td><td><code>KC_1, KC_2</code></td><td>Partly traced already. The missing part is in two pieces.</td></tr>
+<tr><td><code>&hellip;3377</code></td><td>0-Match (New)</td><td>228 / 228</td><td><code>KC</code></td><td>Not traced yet. All of it is uploaded.</td></tr>
+<tr><td><code>&hellip;3278</code></td><td>1-to-1 Match</td><td>0 / 351</td><td>(already complete)</td><td>Nothing to add.</td></tr>
+</table></div>
+<p>After you export, the new skeletons have the annotations <code>KC</code>, <code>RIGHT</code> and <code>cave_</code> + the root ID.</p>
+<p><strong>Names:</strong> type <code>KC-{n}</code> to number the segments <code>KC-1</code>, <code>KC-2</code>, <code>KC-3</code>. If the box is empty, the app uses the matching CATMAID neuron's name, or <code>neuron_1</code>. The app does <strong>not</strong> add IDs to the name, although the screen says so.</p>
+</div>
+<figure><img src="screenshots/export.png" alt="Part 2.3 with its settings and an export plan of three segments"></figure>
+
+<h3>What the Match Type means</h3>
+<ul>
+<li><em>0-Match (New)</em>: no CATMAID skeleton found.</li>
+<li><em>1-to-1 Match</em>: one found. <em>1-to-Many</em>: several found. <strong>Paired CATMAID SKID(s)</strong> lists them.</li>
+</ul>
+
+<h3>Settings (the normal values are usually fine)</h3>
+<div class="scroll"><table>
+<tr><th>Setting</th><th>What it does</th><th>Normal</th></tr>
+<tr><td><strong>Skeletor Method</strong></td><td>How the skeleton is drawn inside the 3D shape: <em>Wavefront</em>, <em>Wavefront Exact</em> (even steps) or <em>TEASAR (Mesh)</em>.</td><td>Wavefront</td></tr>
+<tr><td><strong>Resample (nm)</strong></td><td>Distance between points.</td><td>160</td></tr>
+<tr><td><strong>Twig Prune (nm)</strong></td><td>Removes side branches shorter than this (the limit is higher in thick parts). Real short branches go too. 0 = off.</td><td>1000</td></tr>
+<tr><td><strong>Tip Trim (nm)</strong></td><td>Shortens branch ends so they stay inside the neuron. 0 = off.</td><td>100</td></tr>
+<tr><td><strong>CATMAID Search Annotations</strong></td><td>Empty: compare with skeletons near the neuron. Filled: compare only with these, so you may upload copies of other tracings.</td><td>empty</td></tr>
+<tr><td><strong>Cut Buffer (nm)</strong></td><td>Does not upload points this close to a matching CATMAID skeleton.</td><td>400</td></tr>
+<tr><td><strong>Z-Slice Step</strong></td><td>Above 1, removes points on simple stretches.</td><td>1</td></tr>
+</table></div>
+<p>Your browser remembers the method and number boxes. Clear a number box to get the normal value back.</p>
+
+<h3>If something goes wrong</h3>
+<div class="scroll"><table>
+<tr><th>You see</th><th>What to do</th></tr>
+<tr><td><em>"Could not search CATMAID for existing skeletons"</em></td><td>No plan was made, so nothing can be duplicated. Build the dry run again. If it keeps happening, send the message to the person who runs the app.</td></tr>
+<tr><td><em>"CATMAID did not confirm the upload"</em></td><td>The skeleton may or may not be saved. The app did not send it again, and it unticked the row. Build the dry run again with <strong>CATMAID Search Annotations</strong> empty: what was saved should show up as a match.</td></tr>
+<tr><td><em>FAILED</em> in the export log</td><td>Some pieces may be in CATMAID already. Build the dry run again before you retry. Do not just tick the row again.</td></tr>
+<tr><td>A different root ID from the one you pasted</td><td>Your ID was old, and the app swaps in one newer ID. After a split, that is only one piece. Check <strong>CAVE Root ID</strong> in the table.</td></tr>
+<tr><td><em>0-Match (New)</em> but you expected a match</td><td>Do not export: you could make copies.</td></tr>
+<tr><td>You want to use <strong>Auto-stitch into Master</strong></td><td>Do not. It looks broken: it sends skeleton numbers where CATMAID expects point numbers. It could fail, hang or join the wrong points. Join pieces by hand in CATMAID.</td></tr>
+</table></div>
+<p>Do not stop the app during an export. Uploads may be missing from the Change Register.</p>
+<p class="top"><a href="#menu">&uarr; Menu</a></p>
+</section>
+
+<section id="register" class="log">
+<p class="where">Tab: Change Register (CAVE &amp; CATMAID)</p>
+<h2>6. See what was changed</h2>
+<p>A saved list of real changes made with this app (not with other tools). Use it to report your work, or to find an edit you want to undo.</p>
+
+<h3>Do this</h3>
+<ol>
+<li>Open the tab. The number on it counts the changes.</li>
+<li>Filter with <strong>Where (System)</strong> (<em>All (CAVE &amp; CATMAID)</em>, <em>CAVE Only</em>, <em>CATMAID Only</em>) or <strong>Search</strong> (an ID, project, Op ID or annotation).</li>
+<li>Click <strong>Copy</strong> on a row, <strong>Copy Register</strong> or <strong>Download CSV</strong> (a table file).</li>
+</ol>
+
+<h3>Example: what happened to a segment?</h3>
+<div class="example">
+<p>Type <code>720575940634823011</code> into <strong>Search</strong>. You see two rows: the cut that made this piece (Op 4121, the ID is under <strong>After</strong>) and the cut that divided it again (Op 4122, the ID is under <strong>Before</strong>).</p>
+</div>
+<figure><img src="screenshots/changes.png" alt="The change register with two CAVE splits and one CATMAID export"></figure>
+<p>You get totals (<strong>Total Recorded Changes</strong>, <strong>Changes in CAVE</strong>, <strong>Changes in CATMAID</strong>) and a table, newest first.</p>
+
+<h3>If something goes wrong</h3>
+<div class="scroll"><table>
+<tr><th>You see</th><th>What to do</th></tr>
+<tr><td>More rows in the copy or CSV than on screen</td><td>That is normal. <strong>Copy Register</strong> and <strong>Download CSV</strong> give all rows, not only the filtered ones.</td></tr>
+<tr><td>Wrong long IDs in Excel</td><td>Excel rounds them. Import the ID columns as <em>Text</em>.</td></tr>
+<tr><td>An <strong>Outcome unknown</strong> edit is missing</td><td>Click <strong>Re-check</strong> on the job. It is listed only if that finds it.</td></tr>
+</table></div>
+<p class="top"><a href="#menu">&uarr; Menu</a></p>
+</section>
+
+<section id="stop">
+<h2>Undo, stop and other problems</h2>
+<div class="scroll"><table>
+<tr><th>You want or see</th><th>What to do</th></tr>
+<tr><td>Undo a CAVE edit</td><td>There is no button. Give the <em>Op ID</em> to the person who runs the app.</td></tr>
+<tr><td>Undo a CATMAID upload</td><td>Delete the new skeletons in CATMAID.</td></tr>
+<tr><td>Stop a job</td><td>There is no button. Ask the person who runs the app. An edit already sent to CAVE still happens.</td></tr>
+<tr><td><em>"Missing or wrong token"</em></td><td>The app restarted and has a new link. Ask for it.</td></tr>
+<tr><td><em>"Lost contact with the server"</em></td><td>The app stopped, or your connection to it closed.</td></tr>
+<tr><td><em>"401"</em> or <em>"token"</em> from CAVE</td><td>The app's CAVE key is old. Ask the person who runs the app to renew it.</td></tr>
+<tr><td>The app was restarted</td><td>Unfinished split jobs show <strong>Failed</strong> or <strong>Outcome unknown</strong>. CATMAID plans are gone; build them again.</td></tr>
+</table></div>
+<p>In the app, point at a small <strong>i</strong> to see a hint. Everyone using the link shares the same accounts, jobs and plans.</p>
+<p class="top"><a href="#menu">&uarr; Menu</a></p>
+</section>
+
+<section id="words">
+<h2>Words used here</h2>
+<div class="scroll"><table>
+<tr><th>Word</th><th>Meaning</th></tr>
+<tr><td>Sample, datastack</td><td>One dataset.</td></tr>
+<tr><td>Segment</td><td>One 3D object in CAVE. It should be one cell.</td></tr>
+<tr><td>Root ID</td><td>The long number of a segment. It changes after every edit, so use the newest.</td></tr>
+<tr><td>Supervoxel</td><td>A tiny block of the image. CAVE builds segments from these blocks.</td></tr>
+<tr><td>L2 node</td><td>A group of supervoxels in one small box. The app uses the number of them as the size.</td></tr>
+<tr><td>Split, merge</td><td>Cut one segment into pieces; join pieces into one.</td></tr>
+<tr><td>Skeleton</td><td>A neuron drawn as connected points (nodes), like a stick figure. SKID is its number in CATMAID.</td></tr>
+<tr><td>Annotation</td><td>A tag on a neuron in CATMAID.</td></tr>
+<tr><td>Preview</td><td>A test of one cut. With <strong>Preview first</strong>, a passed test is followed by the real cut.</td></tr>
+<tr><td>Dry run</td><td>A list of what would happen. Nothing changes until you press another button.</td></tr>
+<tr><td>Op ID</td><td>The number of one CAVE edit. Needed to undo it.</td></tr>
+<tr><td>Token</td><td>A secret key. It works like a password.</td></tr>
+<tr><td>SWC</td><td>A file that holds a skeleton.</td></tr>
+<tr><td>nm</td><td>Nanometre: a millionth of a millimetre.</td></tr>
+</table></div>
+<p class="top"><a href="#menu">&uarr; Menu</a></p>
+</section>
+
+<section id="setup">
+<h2>Setup (for the person who runs the app)</h2>
+<ol>
+<li>Use Python 3.10 or newer. In the app folder:
+<pre><code>python -m venv .venv
 source .venv/bin/activate
-pip install -r requirements.txt</code></pre>
-<p>Save your personal CAVE token once so <code>caveclient</code> can authenticate automatically:</p>
-<pre><code>python -c "from caveclient import CAVEclient; c = CAVEclient(server_address='https://global.connectomics.braininbrain.org'); c.auth.save_token(token='YOUR_CAVE_TOKEN', overwrite=True)"</code></pre>
-
-<h3>Example B: Configuring datasets in <code>config.json</code></h3>
-<p>Create or edit <code>config.json</code> in the repository root to map human-friendly sample names to their CAVE datastack names:</p>
+pip install -r requirements.txt</code></pre></li>
+<li>In <code>config.json</code>, set the CAVE server and the samples (menu name, then datastack name). The address must start with <code>https://</code>.
 <pre><code>{
-  "server_address": "https://global.connectomics.braininbrain.org",
-  "samples": {
-    "Parker-Goog": "zlatic_parker_goog_datastack",
-    "Parker_LSD": "zlatic_parker_lsd_datastack"
-  }
-}</code></pre>
-<p>Verify the installation and web routes offline (no CAVE edits are made) using the built-in self-test:</p>
-<pre><code>python app.py --selftest</code></pre>
-
-<h3>Example C: Deploying on a multi-core lab server &amp; connecting over SSH</h3>
-<p>Running the server on a multi-core machine speeds up Kimimaro skeletonization and CloudVolume chunk downloads while keeping the port bound strictly to <code>127.0.0.1</code>:</p>
-<pre><code># 1. On the lab server (in tmux/screen or background):
-nohup python app.py --host 127.0.0.1 --port 8765 &gt; server.log 2&gt;&amp;1 &amp;
-head -n 5 server.log   # copy the http://127.0.0.1:8765/?token=... link
-
-# 2. On your laptop, forward port 8765 over SSH:
-ssh -N -L 8765:127.0.0.1:8765 &lt;your_user&gt;@&lt;lab-server&gt;</code></pre>
-<p>Open the copied <code>http://127.0.0.1:8765/?token=...</code> URL in your local browser.</p>
-
-<h3>Example D: End-to-end CATMAID &harr; CAVE workflow</h3>
-<ol>
-<li><strong>Configure project once:</strong> in Tab 2, select <code>Parker-Goog</code>, enter your CATMAID URL (e.g., <code>https://neurophyla.mrc-lmb.cam.ac.uk/catmaid/fibsem</code>), project ID, API token (and HTTP Basic Auth user/password if prompted by the server), click <strong>1. Verify Connection &amp; Query</strong>, and click <strong>2. Save Project Profile</strong>.</li>
-<li><strong>Fix CAVE segmentation errors from CATMAID:</strong> enter a CATMAID annotation in Section 1, click <strong>Download &amp; Build Dry-Run Plan</strong>, inspect splits in Neuroglancer via <strong>Preview 3D</strong>, and click <strong>Execute Approved Splits &amp; Merges in CAVE</strong>.</li>
-<li><strong>Push completed CAVE branches back to CATMAID:</strong> paste the resulting CAVE root ID(s) into Section 2, set <strong>Target CATMAID Annotations</strong> (e.g., <code>KC, RIGHT</code>), click <strong>Build Export Dry-Run Plan</strong>, and click <strong>Export Approved Skeletons to CATMAID</strong>.</li>
-<li><strong>Verify the audit trail:</strong> open Tab 3 (<strong>Change Register</strong>) or download <code>outputs/change_register.csv</code> to review all CAVE Op IDs and newly created/stitched CATMAID skeleton IDs.</li>
+  "server_address": "https://...",
+  "samples": { "Menu name": "datastack_name" }
+}</code></pre></li>
+<li>Save the CAVE token, as the user who runs the app. Replace <code>SERVER</code> with your <code>server_address</code>. The first command shows how to get a token; the second saves it.
+<pre><code>python -c "from caveclient import CAVEclient; CAVEclient(server_address='SERVER').auth.get_new_token(open=False)"
+python -c "from caveclient import CAVEclient; CAVEclient(server_address='SERVER').auth.save_token(token='PASTE_TOKEN_HERE', overwrite=True)"</code></pre></li>
+<li>Test without real servers: <code>python app.py --selftest</code></li>
+<li>Start: <code>python app.py</code>. Use <code>tmux</code> or <code>screen</code> to keep it running. It prints a link with a new token. Options: <code>--config FILE</code>, <code>--port</code> (normally 8765), <code>--host</code>.</li>
+<li>If the app is on another computer, users first run this, then open the link:
+<pre><code>ssh -N -L 8765:127.0.0.1:8765 USER@SERVER</code></pre></li>
 </ol>
-
-<h2 id="problems">10. When something goes wrong</h2>
-<h3>Preview failed (Tab 1)</h3>
-<p>Nothing was edited. A preview passes only if the cut is valid, cleanly separates the two sides, misses at most 1% of supervoxels, and the smaller piece has at least 10% of the segment. In the example above, "Would give 1103 / 41 L2" failed because 41 is under 10% of the total: the cut would only have shaved off a small piece. Such segments may need splitting by hand.</p>
-<h3>Failed</h3>
-<p>Nothing was edited. The message explains why: for example, the segment is too small (under 10 L2 nodes), or it is no longer the latest version because someone else edited it. In that case, paste in the newest ID. If it mentions an invalid or expired <strong>CAVE token</strong>, renew it with <code>CAVEclient(...).auth.get_new_token()</code> and <code>auth.save_token(...)</code>. If a CATMAID query or export fails, open <strong>Edit CATMAID / Resolution Setup</strong> in Tab 2 to verify your CATMAID API token, HTTP Basic Auth credentials, and stack resolution. For server errors you don't understand, press <strong>Copy</strong> and send it to whoever maintains the app.</p>
-<h3>Outcome unknown (Tab 1)</h3>
-<p>The edit may or may not have been applied, for example because the server took too long to answer. The segment is blocked so it can't be edited twice. Wait a few minutes, then click <strong>Re-check</strong>:</p>
 <ul>
-<li>If the edit went through, the status becomes <span class="s good">Split</span> and lists the new IDs.</li>
-<li>If the segment hasn't changed, the status becomes <span class="s bad">Failed</span>, and you can start it again.</li>
+<li><strong>The link is a password.</strong> Do not change <code>--host</code> unless you must: the token and edits then travel unencrypted.</li>
+<li>CATMAID tokens and passwords are saved as plain text in <code>.cave_catmaid_config.json</code> in the app folder. Keep it private.</li>
+<li><code>outputs/</code> holds the split jobs (<code>gui_jobs.json</code>), the register (<code>change_register.json</code>, <code>.csv</code>), saved skeletons (<code>catmaid_swc_cache/</code>) and, per root ID, <code>edit_log.csv</code> and <code>preview_terminals.json</code>. Back up the register: if the <code>.json</code> file is damaged, the app starts an empty list and writes over it.</li>
+<li><strong>Undo a CAVE edit</strong> (newest first), in Python:
+<pre><code>from caveclient import CAVEclient
+client = CAVEclient(datastack_name='DATASTACK', server_address='SERVER')
+client.chunkedgraph.undo_operation(OP_ID)</code></pre></li>
+<li><strong>Stop:</strong> use <code>kill</code> on the app's process. <kbd>Ctrl+C</kbd> is not enough: waiting split jobs still run.</li>
+<li>If previews keep failing, this read-only check shows which cut points CAVE accepts: <code>python diagnose.py SAMPLE ROOT_ID</code></li>
 </ul>
+<p class="top"><a href="#menu">&uarr; Menu</a></p>
+</section>
 
-<h2 id="know">11. Good to know</h2>
-<ul>
-<li><strong>Segment IDs change with every edit.</strong> After a split or merge, the old ID is out of date. Use the new IDs from the result, audit log, or <strong>Change Register</strong>.</li>
-<li><strong>End nodes excluded in CATMAID mode:</strong> terminal leaf nodes are dropped before comparing with CAVE because manual tips frequently extend slightly past a membrane boundary into a neighboring cell. All branch, soma, and backbone nodes are kept.</li>
-<li><strong>Local SWC caching:</strong> downloaded CATMAID skeletons are cached locally so re-building plans with different node thresholds is fast. Tick <strong>Re-download SWCs</strong> after editing tracings in CATMAID.</li>
-<li><strong>Small fragments (Tab 1):</strong> a cut can leave a few tiny fragments besides the two large pieces. They aren't cut further.</li>
-<li><strong>Continuing a stopped branch (Tab 1):</strong> <strong>Re-check</strong> doesn't resume it. Paste the piece's ID in as a new job.</li>
-<li><strong>Undoing a split or merge:</strong> CAVE edits can be undone by whoever maintains the app, using the operation number (<em>Op</em>) shown in the result, <code>outputs/proofreading_audit_log_&lt;project&gt;.csv</code>, or the <strong>Change Register</strong>. Undo newest first.</li>
-<li><strong>Stopping:</strong> there is no stop button. Stopping the app on the server stops new work. An edit already in progress still finishes on the CAVE server.</li>
-</ul>
 </main>
+</div>
 </body>
 </html>

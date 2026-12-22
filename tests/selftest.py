@@ -4,9 +4,12 @@ from http.server import ThreadingHTTPServer
 
 import numpy as np
 import pandas as pd
+import pymaid
+import requests
 
 from autosplit import service as autosplit, splitter as bs
 from catmaid_cave_sync import export_jobs, service as catmaid
+from catmaid_cave_sync.export import catmaid_matcher as matcher, planner_uploader as planner
 from catmaid_cave_sync.export.skeletonizer import _make_clean_tree_neuron, _trim_tips
 from lib import store
 from tests.selftest_splitter import selftest as splitter_selftest
@@ -43,6 +46,51 @@ def check_tip_trim():
     x_of = lambda y: sorted(left[left.y == y].x)
     assert (x_of(0)[0], x_of(0)[-1]) == (100, 2900) and x_of(900)[0] == 1500 and 2900 <= x_of(900)[-1] < 3000, left
     assert (left.parent_id == -1).sum() == 1 and left.parent_id[left.parent_id > 0].isin(left.node_id).all(), "must stay one tree"
+
+
+def check_failed_search():
+    """A CATMAID search that fails must stop the dry-run, never count as "nothing there"."""
+    class RM:
+        project_id = 1
+        make_url = staticmethod(lambda *a: "u")
+
+        def __init__(self, reply):
+            self.reply = reply
+
+        def fetch(self, url, post=None):
+            if isinstance(self.reply, Exception):
+                raise self.reply
+            return self.reply
+
+    search = lambda reply: matcher.load_existing_catmaid_trees(RM(reply), local_boxes_nm=[(0, 0, 0, 1, 1, 1)])
+    real_retry = matcher.retry_call
+    matcher.retry_call = lambda fn, **kw: fn()  # no back-off waits here
+    try:
+        assert search([])[0] == {}
+        for reply in (RuntimeError("500 boom"), {"error": "boom"}):
+            try:
+                search(reply)
+                raise AssertionError(f"failed search treated as empty: {reply}")
+            except RuntimeError as e:
+                assert "no plan was made" in str(e) and "boom" in str(e), e
+    finally:
+        matcher.retry_call = real_retry
+
+
+def check_single_upload():
+    """A gateway time-out must not send a skeleton twice: CATMAID may have saved it the first time."""
+    rm = pymaid.CatmaidInstance(server="https://x.invalid", api_token="x" * 40, project_id=1, make_global=False, caching=False)
+    sent = []
+
+    def time_out(url, **kw):
+        sent.append(url)
+        raise requests.exceptions.HTTPError("504 Server Error: Gateway Time-out")
+
+    rm.fetch = time_out
+    nodes = pd.DataFrame([(1, -1, 0, 0, 0), (2, 1, 9, 0, 0), (3, 2, 18, 0, 0)], columns=["node_id", "parent_id", "x", "y", "z"])
+    bundle = {"items": {"1": {"master_skid": None, "base_name": "n", "fragments": [{"name": "n", "nodes_df": nodes, "anchor": None}]}}}
+    (row,) = planner.execute_cave_export_plan([{"cave_root_id": "1", "approve": True}], bundle, rm)
+    assert len(sent) == 1 and row["status"] == "FAILED" and "not sent again" in row["details"], (sent, row)
 
 
 def selftest():
@@ -107,6 +155,7 @@ def selftest():
         assert e.code == 403
     assert "//" not in PAGE.split("<script>")[1]
     assert "/*style.css*/" not in PAGE and "/*app.js*/" not in PAGE, "web/index.html must include both files"
+    assert "url(fonts/" not in PAGE and "url(fonts/" not in h, "fonts must be inlined"
     assert req("/api/state")[1]["samples"] == ["NGC-11", "B"]
     assert begin("abc", True)[0] == 400 and begin("1 2", True)[0] == 400 and begin("1", "yes")[0] == 400
     assert begin("1", True, "other")[0] == 400
@@ -117,6 +166,7 @@ def selftest():
     assert calls.index(("preview", 1)) < calls.index(("execute", 1, False))
     msg = req("/api/state")[1]["jobs"][0]["message"]
     assert msg.index("11 (50 L2)") < msg.index("10 (5 L2)"), msg
+    assert req("/api/state")[1]["jobs"][0]["pieces"] == [["11", 50], ["10", 5]], "IDs must be text: JavaScript rounds 64-bit numbers"
     assert req("/api/act", {"id": 0, "action": "split"})[0] == 409
     assert begin("2", False)[0] == 200
     wait(1, "split")
@@ -228,7 +278,9 @@ def selftest():
         dict(cave_root_id="2", status="FAILED", resulting_skids="51", fragment_names="b", nodes_added=4, annotations="", details="timeout"),
         dict(cave_root_id="3", status="FAILED", resulting_skids="", fragment_names="", nodes_added=0, annotations="", details="timeout"),
     ]
+    svc._export_plan = [dict(cave_root_id=r, approve=True) for r in ("1", "2")]
     svc._run_export_execute_worker("p", {}, [], {}, "", False)
+    assert [(r["approve"], r.get("exported", False)) for r in svc._export_plan] == [(False, True), (False, False)], "a failed row must be unticked"
     assert req("/api/catmaid/state")[1]["sample_datastacks"] == store.SAMPLES, "both tabs must use the --config file"
     seen = req("/api/catmaid/state")[1]["changelog"]
     assert len(seen) == n + 2 and [x["after_ids"] for x in seen[:2]] == ["51", "50"], seen[:3]  # newest first; 3 uploaded nothing
@@ -236,4 +288,6 @@ def selftest():
         assert len(json.load(f)) == n + 2
 
     check_tip_trim()
+    check_failed_search()
+    check_single_upload()
     print("selftest ok")

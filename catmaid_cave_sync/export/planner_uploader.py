@@ -1,11 +1,13 @@
 """Build CAVE -> CATMAID export dry-run plans and execute uploads/stitching in CATMAID."""
 import inspect
+from contextlib import contextmanager
 
 import navis
 import numpy as np
 import pandas as pd
 import pymaid
 import re
+import requests
 from caveclient import CAVEclient
 from scipy.spatial import cKDTree
 from scipy.spatial.distance import cdist
@@ -294,6 +296,24 @@ def _strip_catmaid_display_suffix(raw_name: str) -> str:
     return cleaned or str(raw_name or "").strip()
 
 
+@contextmanager
+def _send_once(rm: pymaid.CatmaidInstance):
+    """pymaid sends an upload again after a gateway time-out, though CATMAID may have saved the first one. Stop that."""
+    fetch = rm.fetch
+
+    def fetch_once(*args, **kwargs):
+        try:
+            return fetch(*args, **kwargs)
+        except requests.exceptions.HTTPError as err:  # the only error pymaid answers by sending again
+            raise RuntimeError(str(err)) from err
+
+    rm.fetch = fetch_once
+    try:
+        yield
+    finally:
+        rm.fetch = fetch
+
+
 def _extract_uploaded_ids(upload_resp) -> tuple[int, int | None]:
     if isinstance(upload_resp, dict) and "skeleton_id" in upload_resp:
         nid = int(upload_resp["neuron_id"]) if upload_resp.get("neuron_id") is not None else None
@@ -470,12 +490,16 @@ def execute_cave_export_plan(
                     if "neuron_name" in upload_sig.parameters:
                         up_kw["neuron_name"] = frag_name
 
-                    up_res = retry_call(
-                        lambda n=nrn, kw=up_kw: pymaid.upload_neuron(n, **kw),
-                        stage=f"CATMAID upload_neuron({frag_name})",
-                        progress_callback=progress_callback,
-                    )
-                    new_skid, new_nid = _extract_uploaded_ids(up_res)
+                    # Sent once, never retried: CATMAID may have saved a skeleton whose reply got lost.
+                    try:
+                        with _send_once(rm):
+                            up_res = pymaid.upload_neuron(nrn, **up_kw)
+                        new_skid, new_nid = _extract_uploaded_ids(up_res)
+                    except Exception as exc:
+                        raise RuntimeError(
+                            f"CATMAID did not confirm the upload of {frag_name}. It may or may not be saved, and it was "
+                            f"not sent again. Build the dry-run again before you retry. CATMAID said: {exc}"
+                        ) from exc
                     nodes_added += len(sub_df)
                     created_skids.append(new_skid)  # it exists in CATMAID from here on, whatever fails next
                     created_names.append(frag_name)
@@ -560,4 +584,4 @@ def execute_cave_export_plan(
                     "details": str(exc),
                 })
 
-    return audit
+    return audit
