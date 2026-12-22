@@ -6,10 +6,18 @@
 
 A small web app that cuts large, fused CAVE segments into smaller pieces, to make manual proofreading easier. Each split is a **real chunkedgraph edit**.
 
-| File | Purpose |
+The page has three tabs: the splitter described below, **CATMAID** (export CAVE skeletons to CATMAID, and plan CAVE splits and merges from CATMAID skeletons), and a **change register** of the edits both have made.
+
+## Code layout
+
+| Path | Purpose |
 |---|---|
-| `app.py` | Web server and page (Python standard library only) |
-| `splitter.py` | Chooses terminals, previews, and executes one cut |
+| `app.py` | Starts the app (`--selftest`, `--config`, `--host`, `--port`) |
+| `web/` | Web server (`server.py`, Python standard library) and the page (`index.html`, `style.css`, `app.js`) |
+| `autosplit/` | Splitter tab: `splitter.py` chooses terminals, previews and executes one cut; `service.py` runs the jobs |
+| `catmaid_cave_sync/` | CATMAID tab: `service.py` (state), `projects.py` (saved profiles and clients), `guided_edits.py` (CATMAID → CAVE), `export_jobs.py` and `export/` (CAVE → CATMAID) |
+| `lib/store.py` | Shared by all tabs: config, saved jobs, change register |
+| `tests/` | What `--selftest` runs |
 | `config.json` | The samples in the menu and the CAVE server |
 | `diagnose.py` | Read-only check of which terminal layouts the server accepts for one segment |
 | `end_user/guide.html` | User guide with screenshots, also shown in the app under **How to use** |
@@ -89,8 +97,10 @@ A preview passes if the split is legal, every terminal is on its own side, at mo
 
 ## Outputs
 
-Written to `outputs/`, which isn't gitignored:
+Written to `outputs/`, which is gitignored:
 
 - `gui_jobs.json`: progress, reloaded on restart
+- `change_register.json` and `change_register.csv`: every edit made from any tab
+- `catmaid_swc_cache/<project>/`: CATMAID skeletons already downloaded
 - `<root>/edit_log.csv`: one row per edit, with no header: op, root, new roots, L2 sizes, source and sink terminals
 - `<root>/preview_terminals.json`: the latest terminals for that root

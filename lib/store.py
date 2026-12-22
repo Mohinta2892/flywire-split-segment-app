@@ -7,12 +7,10 @@ Created on Thu Nov 19 10:50:40 2026
 
 """Shared configuration, job persistence, change register, and utility helpers."""
 import base64, csv, datetime, io, json, os, re, secrets, threading, concurrent.futures
-from pathlib import Path
 
 ROOT_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 CONFIG_PATH = os.path.join(ROOT_DIR, "config.json")
-CATMAID_CONFIG_PATH = Path(os.path.join(ROOT_DIR, ".cave_catmaid_config.json"))
 STATE_PATH = os.path.join(ROOT_DIR, "outputs", "gui_jobs.json")
 CHANGELOG_JSON_PATH = os.path.join(ROOT_DIR, "outputs", "change_register.json")
 CHANGELOG_CSV_PATH = os.path.join(ROOT_DIR, "outputs", "change_register.csv")

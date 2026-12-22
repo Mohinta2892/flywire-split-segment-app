@@ -288,13 +288,6 @@ def build_cave_export_plan(
     }
 
 
-def _extract_uploaded_skid(upload_resp) -> int:
-    if isinstance(upload_resp, dict) and "skeleton_id" in upload_resp:
-        return int(upload_resp["skeleton_id"])
-    if isinstance(upload_resp, list) and upload_resp and isinstance(upload_resp[0], dict):
-        return int(upload_resp[0]["skeleton_id"])
-    raise RuntimeError(f"Unexpected response from pymaid.upload_neuron: {upload_resp}")
-
 def _strip_catmaid_display_suffix(raw_name: str) -> str:
     """Strip CATMAID Neuron Name Service '(annotation) skid' suffixes if present."""
     cleaned = re.sub(r"\s*\([^()]*\)\s*\d+\s*$", "", str(raw_name or "")).strip()

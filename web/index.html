@@ -1,0 +1,260 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Segment splitter & CATMAID proofreading</title><style>
+/*style.css*/
+</style></head><body><main>
+<div class="top"><h1>Segment splitter</h1><a id="help" class="helplink" target="_blank" rel="noopener">How to use</a></div><p class="sub">Each split or merge is a real chunkedgraph edit.</p>
+
+<nav class="tabs" role="tablist">
+  <button type="button" class="tab active" data-tab="auto">Length-Based Auto Split <span class="tip" tabindex="0" data-tip="Automatically cut a single large CAVE false-merge segment at its most distant endpoints without needing CATMAID tracings.">i</span></button>
+  <button type="button" class="tab" data-tab="catmaid">CATMAID &harr; CAVE Sync &amp; Export <span class="tip" tabindex="0" data-tip="Separated into 2.1 CATMAID <-> CAVE communication, 2.2 CATMAID-driven split/merging, and 2.3 CAVE to CATMAID skeleton export.">i</span></button>
+  <button type="button" class="tab" data-tab="changelog">Change Register (CAVE &amp; CATMAID) <span id="cl-badge" class="badge">0</span> <span class="tip" tabindex="0" data-tip="Persistent register of every real change applied in CAVE (splits/merges) and in CATMAID (exported skeletons, stitches, annotations).">i</span></button>
+</nav>
+
+<section id="panel-auto" class="panel active">
+<form id="f" class="card"><div class="fields">
+  <label><span class="lbl-row">Sample <span class="tip" tabindex="0" data-tip="Target CAVE volume / datastack configured in config.json.">i</span></span><select id="sample"></select></label>
+  <label><span class="lbl-row">Segment <span class="tip" tabindex="0" data-tip="64-bit CAVE segment root_id of the merged object you want to split.">i</span></span><input id="root" required inputmode="numeric" autocomplete="off"></label>
+  <label><span class="lbl-row">Rounds <span class="tip" tabindex="0" data-tip="Number of recursive binary split rounds (1 round = 1 cut into 2 pieces; N rounds = up to 2^N - 1 cuts).">i</span></span><input id="rounds" type="number" min="1" value="1" required></label>
+  <label class="check"><input id="preview" type="checkbox" checked> Preview first <span class="tip" tabindex="0" data-tip="Simulate the min-cut first without editing CAVE. If the preview passes quality checks, the split runs automatically.">i</span></label>
+  <button class="primary">Start</button>
+</div>
+<p id="hint" class="hint"></p><div id="err" role="alert"></div></form>
+<h2>Progress <span class="tip" tabindex="0" data-tip="Live status of queued, previewing, and completed auto-split jobs.">i</span></h2><div class="card scroll"><table id="jobs"></table></div>
+</section>
+
+<section id="panel-catmaid" class="panel">
+  <!-- Sub-section view switcher for Tab 2 -->
+  <div class="subnav">
+    <div class="subnav-pills" role="group" aria-label="Tab 2 modules">
+      <button type="button" class="subpill active" data-subview="all">All Modules (2.1 &ndash; 2.3)</button>
+      <button type="button" class="subpill" data-subview="2.1">2.1 CATMAID &harr; CAVE Communication</button>
+      <button type="button" class="subpill" data-subview="2.2">2.2 CATMAID-Driven Split / Merging</button>
+      <button type="button" class="subpill" data-subview="2.3">2.3 CAVE &rarr; CATMAID Export</button>
+    </div>
+    <span id="cm-active-badge" class="s">No active project</span>
+  </div>
+
+  <!-- 2.1 CATMAID <-> CAVE COMMUNICATION -->
+  <section id="sec-2-1" class="subsec" data-sec="2.1">
+    <div class="subsec-head">
+      <h2 class="subsec-title">
+        <span class="sec-tag sec-21">2.1</span>
+        CATMAID &harr; CAVE Communication &amp; Volume Calibration
+        <span class="tip" tabindex="0" data-tip="Configure and verify your CATMAID API credentials, CAVE datastack connection, and voxel resolutions shared by 2.2 and 2.3.">i</span>
+      </h2>
+      <button type="button" id="cm-toggle-setup">Edit Connection / Resolution Setup</button>
+    </div>
+
+    <div class="fields">
+      <label style="min-width:240px">
+        <span class="lbl-row">Sample / Project Profile <span class="tip" tabindex="0" data-tip="Saved CAVE + CATMAID connection profile. Choose '+ Custom Project' to configure a new dataset.">i</span></span>
+        <select id="cm-proj"></select>
+      </label>
+    </div>
+    <p id="cm-proj-info" class="hint"></p>
+
+    <div id="cm-setup-box" class="box hide">
+      <div class="grid-fields">
+        <label><span class="lbl-row">Project Name <span class="tip" tabindex="0" data-tip="Local profile name (e.g., Parker-Goog) used to store credentials and cache downloaded CATMAID skeletons.">i</span></span><input id="cm-name" placeholder="e.g. Parker-Goog"></label>
+        <label><span class="lbl-row">CAVE Datastack <span class="tip" tabindex="0" data-tip="CAVE segmentation datastack name from config.json.">i</span></span><input id="cm-ds" placeholder="From config.json"></label>
+        <label><span class="lbl-row">CAVE Server URL <span class="tip" tabindex="0" data-tip="CAVE host URL (e.g., https://global.daf-apis.com). Uses your saved local CAVE token automatically.">i</span></span><input id="cm-srv" placeholder="From config.json"></label>
+        <label><span class="lbl-row">CATMAID Server URL <span class="tip" tabindex="0" data-tip="Base CATMAID URL without '?pid=...' (e.g., https://neurophyla.mrc-lmb.cam.ac.uk/catmaid/fibsem).">i</span></span><input id="cm-url" placeholder="https://neurophyla.mrc-lmb.cam.ac.uk/catmaid/fibsem"></label>
+        <label><span class="lbl-row">CATMAID Project ID <span class="tip" tabindex="0" data-tip="Numeric project ID ('pid=...') from your CATMAID browser address bar.">i</span></span><input id="cm-pid" type="number" min="1" value="15"></label>
+        <label><span class="lbl-row">CATMAID API Token <span class="tip" tabindex="0" data-tip="Your 40-character personal CATMAID API token (in CATMAID: click your username top-right -> API token).">i</span></span><input id="cm-tok" type="password" placeholder="CATMAID API token"></label>
+        <label><span class="lbl-row">HTTP User (if required) <span class="tip" tabindex="0" data-tip="Front-door HTTP Basic Auth username if your server shows a browser login popup before CATMAID loads.">i</span></span><input id="cm-http-user" placeholder="neurophyla user"></label>
+        <label><span class="lbl-row">HTTP Password <span class="tip" tabindex="0" data-tip="Front-door HTTP Basic Auth password (Phase 1 popup password, not your CATMAID account password).">i</span></span><input id="cm-http-pass" type="password" placeholder="HTTP password"></label>
+      </div>
+      <div class="fields" style="margin-top:14px">
+        <button type="button" id="cm-probe">1. Verify Connection &amp; Query</button>
+        <span class="tip" tabindex="0" data-tip="Test both CATMAID and CAVE authentication and auto-query available image stacks and voxel resolutions.">i</span>
+      </div>
+      <p id="cm-probe-msg" class="hint"></p>
+      <div id="cm-res-box" class="grid-fields" style="margin-top:14px">
+        <label><span class="lbl-row">CATMAID Stack <span class="tip" tabindex="0" data-tip="Image stack found in this CATMAID project; selecting one fills its resolution if exposed by the server.">i</span></span><select id="cm-stack"><option value="">Verify connection or enter below</option></select></label>
+        <label><span class="lbl-row">CATMAID Resolution (x,y,z nm) <span class="tip" tabindex="0" data-tip="Physical voxel size in nanometers (e.g., 8,8,16) used to align CATMAID tracings with CAVE.">i</span></span><input id="cm-res" placeholder="e.g. 8,8,16"></label>
+        <label><span class="lbl-row">CAVE Resolution (x,y,z nm) <span class="tip" tabindex="0" data-tip="Base segmentation voxel resolution in nanometers queried from CAVE.">i</span></span><input id="cm-cave-res" placeholder="Queried from CAVE"></label>
+        <label><span class="lbl-row">CATMAID Coord Unit <span class="tip" tabindex="0" data-tip="Units used by CATMAID skeleton node coordinates ('nm' in almost all projects, or 'voxels').">i</span></span><select id="cm-unit"><option value="nm">nm</option><option value="voxels">voxels</option></select></label>
+      </div>
+      <div class="fields" style="margin-top:14px">
+        <button type="button" id="cm-save-proj" class="primary">2. Save Project Profile</button>
+        <span class="tip" tabindex="0" data-tip="Save credentials and resolutions locally in .cave_catmaid_config.json so you don't need to re-enter them.">i</span>
+      </div>
+    </div>
+  </section>
+
+  <!-- 2.2 CATMAID-DRIVEN SPLIT / MERGING -->
+  <section id="sec-2-2" class="subsec" data-sec="2.2">
+    <div class="subsec-head">
+      <h2 class="subsec-title">
+        <span class="sec-tag sec-22">2.2</span>
+        CATMAID-Driven Split &amp; Merging (CATMAID &rarr; CAVE)
+        <span class="tip" tabindex="0" data-tip="Use manual CATMAID skeletons as ground truth to detect and fix false merges (splits) and false splits (merges) in CAVE.">i</span>
+      </h2>
+    </div>
+
+    <div class="grid-fields">
+      <label><span class="lbl-row">Load Skeletons By <span class="tip" tabindex="0" data-tip="Fetch CATMAID skeletons either by a shared annotation tag or by explicit skeleton IDs.">i</span></span><select id="cm-mode"><option value="annotation">CATMAID Annotation</option><option value="skids">Skeleton IDs (comma-separated)</option></select></label>
+      <label><span class="lbl-row">Annotation or Skeleton IDs <span class="tip" tabindex="0" data-tip="Exact CATMAID annotation (e.g., MBON_i1) or comma-separated skeleton IDs (e.g., 12345, 67890).">i</span></span><input id="cm-query" placeholder="e.g. MBON_i1 or 12345, 67890"></label>
+      <label><span class="lbl-row">Min Nodes / Side <span class="tip" tabindex="0" data-tip="Minimum internal CATMAID nodes required on each side of a conflict to propose a split or merge (filters tip noise).">i</span></span><input id="cm-min-nodes" type="number" min="1" value="3"></label>
+      <label class="check"><input id="cm-refresh" type="checkbox"> Re-download SWCs <span class="tip" tabindex="0" data-tip="Ignore cached SWC files on disk and download fresh skeleton geometries from CATMAID.">i</span></label>
+    </div>
+    <div class="fields" style="margin-top:14px">
+      <button type="button" id="cm-plan-btn" class="primary">Download &amp; Build Dry-Run Plan</button>
+      <span class="tip" tabindex="0" data-tip="Map CATMAID internal nodes to CAVE and generate a read-only dry-run table of proposed splits and merges.">i</span>
+    </div>
+    <p id="cm-status" class="hint"></p>
+    <div id="cm-err" role="alert"></div>
+
+    <div id="cm-results" class="hide">
+      <div class="metrics" id="cm-metrics"></div>
+
+      <h2>Planned Splits (CAVE roots overlapping &gt;1 CATMAID skeleton) <span class="tip" tabindex="0" data-tip="False merges in CAVE where two or more distinct CATMAID neurons occupy the same CAVE segment.">i</span></h2>
+      <div class="toolbar">
+        <div class="toolbar-group">
+          <input id="cm-split-filter" style="width:260px" placeholder="Filter by CAVE Root ID or Skid...">
+          <button type="button" id="cm-splits-none">Uncheck All</button>
+          <button type="button" id="cm-splits-vis">Check Visible</button>
+        </div>
+        <span id="cm-splits-count" class="hint" style="margin:0"></span>
+      </div>
+      <div class="card scroll"><table id="cm-splits-tbl"></table></div>
+
+      <h2>Planned Merges (CATMAID skeletons spanning &gt;1 CAVE root) <span class="tip" tabindex="0" data-tip="False splits in CAVE where a single continuous CATMAID neuron crosses multiple CAVE segments.">i</span></h2>
+      <div class="toolbar">
+        <div class="toolbar-group">
+          <input id="cm-merge-filter" style="width:260px" placeholder="Filter by CATMAID Skid or Root ID...">
+          <button type="button" id="cm-merges-none">Uncheck All</button>
+          <button type="button" id="cm-merges-vis">Check Visible</button>
+        </div>
+        <span id="cm-merges-count" class="hint" style="margin:0"></span>
+      </div>
+      <div class="card scroll"><table id="cm-merges-tbl"></table></div>
+
+      <div style="margin-top:16px;display:flex;gap:12px;align-items:center;flex-wrap:wrap">
+        <button type="button" id="cm-exec-btn" class="danger">Execute Approved Splits &amp; Merges in CAVE</button>
+        <span class="tip" tabindex="0" data-tip="Apply only the checked rows in CAVE: splits execute first, root IDs refresh, then merges execute.">i</span>
+        <span id="cm-exec-summary" class="hint" style="margin:0">Executes all checked splits first, refreshes roots, then executes checked merges.</span>
+      </div>
+
+      <div id="cm-audit-wrap" class="hide">
+        <h2>Execution Audit Log <span class="tip" tabindex="0" data-tip="Record of every CAVE edit executed, including operation IDs needed if you ever want to undo a change.">i</span></h2>
+        <div class="card scroll"><table id="cm-audit-tbl"></table></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 2.3 CAVE -> CATMAID EXPORT -->
+  <section id="sec-2-3" class="subsec" data-sec="2.3">
+    <div class="subsec-head">
+      <h2 class="subsec-title">
+        <span class="sec-tag sec-23">2.3</span>
+        CAVE &rarr; CATMAID Skeleton Export
+        <span class="tip" tabindex="0" data-tip="Skeletonize proofread CAVE segment meshes via skeletor + navis, subtract already-traced CATMAID branches, and upload missing skeletons into CATMAID with their CAVE ID in both the neuron name and annotations.">i</span>
+      </h2>
+    </div>
+
+    <div class="grid-fields">
+      <label style="grid-column:span 2"><span class="lbl-row">CAVE Root IDs <span class="tip" tabindex="0" data-tip="One or more proofread CAVE segment root_ids (comma, space, or newline separated) to skeletonize and export.">i</span></span>
+        <textarea id="exp-roots" rows="2" placeholder="720575940612345678, 720575940687654321"></textarea>
+      </label>
+      <label><span class="lbl-row">Neuron / Batch Name <span class="tip" tabindex="0" data-tip="Base neuron name applied to the batch. Automatically appends the paired CATMAID SKID (skid_<id>) and CAVE root ID (cave_<id>) unless already present; supports {n}, {skid}, and {id} placeholders.">i</span></span>
+        <input id="exp-name" placeholder="e.g. KC (auto-adds IDs)">
+      </label>
+      <label><span class="lbl-row">Skeletor Method <span class="tip" tabindex="0" data-tip="Mesh skeletonization method: Wavefront (fast, smooth centerlines), Wavefront Exact (uniform step size), or TEASAR (mesh-based geodesic skeletonization).">i</span></span>
+        <select id="exp-method">
+          <option value="wavefront" selected>Wavefront</option>
+          <option value="wavefront_exact">Wavefront Exact</option>
+          <option value="teasar">TEASAR (Mesh)</option>
+        </select>
+      </label>
+      <label><span class="lbl-row">Resample (nm) <span class="tip" tabindex="0" data-tip="Target inter-node spacing (nm) after mesh skeletonization, bounded healing, and smoothing.">i</span></span>
+        <input id="exp-resample" type="number" min="16" value="160">
+      </label>
+      <label><span class="lbl-row">Twig Prune (nm) <span class="tip" tabindex="0" data-tip="Iteratively prune terminal surface twigs shorter than this length (nm) before and after smoothing/resampling (0 = off). Real branches shorter than this are removed too.">i</span></span>
+        <input id="exp-twig" type="number" min="0" value="1000">
+      </label>
+      <label><span class="lbl-row">Tip Trim (nm) <span class="tip" tabindex="0" data-tip="Shorten each skeleton end until it sits this deep (nm) inside the neuron, so tips don't touch the outline (0 = off). Thin neurites use their own depth, and no branch is removed.">i</span></span>
+        <input id="exp-tip" type="number" min="0" value="100">
+      </label>
+      <label><span class="lbl-row">CATMAID Search Annotations <span class="tip" tabindex="0" data-tip="Optional: restrict overlap checks to skeletons with these CATMAID annotations. Leave blank to automatically check only the tight 3D path around the CAVE neuron.">i</span></span>
+        <input id="exp-search-ann" placeholder="Optional (blank = local path)">
+      </label>
+      <label><span class="lbl-row">Cut Buffer (nm) <span class="tip" tabindex="0" data-tip="Exclusion radius (nm) around existing CATMAID nodes. CAVE nodes inside this radius are cut away so manual tracings and synapses are never duplicated.">i</span></span>
+        <input id="exp-buffer" type="number" min="50" value="400">
+      </label>
+      <label><span class="lbl-row">Z-Slice Step <span class="tip" tabindex="0" data-tip="Keep 1 node every N Z-slices along smooth neurites (1 = keep exact resampled spacing).">i</span></span>
+        <input id="exp-slice-step" type="number" min="1" max="20" value="1">
+      </label>
+      <label><span class="lbl-row">Target CATMAID Annotations <span class="tip" tabindex="0" data-tip="Comma-separated CATMAID annotations (e.g., KC, KC1, RIGHT) applied to every exported skeleton. Each neuron's CAVE root ID is also automatically added as a CATMAID annotation.">i</span></span>
+        <input id="exp-target-ann" placeholder="e.g. KC, KC1, RIGHT">
+      </label>
+    </div>
+
+    <div class="fields" style="margin-top:14px">
+      <label class="check"><input id="exp-stitch" type="checkbox"> Auto-stitch into Master <span class="tip" tabindex="0" data-tip="Optional (off by default): automatically join exported missing subtrees onto the paired CATMAID skeleton. Leave unchecked to review and merge manually in CATMAID.">i</span></label>
+      <button type="button" id="exp-plan-btn" class="primary">Build Export Dry-Run Plan</button>
+      <span class="tip" tabindex="0" data-tip="Run mesh skeletonization, preview pairing, node counts, and editable neuron names before uploading anything to CATMAID.">i</span>
+    </div>
+    <p class="hint">Uses <b>skeletor + navis</b> (mesh cleanup &rarr; skeletonize &rarr; bounded heal &rarr; twig prune &rarr; smooth &rarr; resample &rarr; post-resample twig prune &rarr; tip trim). Each exported skeleton automatically includes its <b>CAVE root ID</b> (and paired CATMAID SKID) in its name and receives its <b>CAVE root ID</b> as a CATMAID annotation.</p>
+
+    <div id="exp-prog-wrap" class="pbar-wrap hide">
+      <div class="pbar-head">
+        <span id="exp-status" class="msg"></span>
+        <span class="pbar-meta">
+          <span id="exp-pct-lbl" class="time"></span>
+          <span id="exp-time-badge" class="s hide"></span>
+        </span>
+      </div>
+      <div class="pbar-track"><div id="exp-pbar-fill" class="pbar-fill"></div></div>
+    </div>
+    <div id="exp-err" role="alert"></div>
+
+    <div id="exp-results" class="hide">
+      <div class="toolbar" style="margin-top:24px">
+        <div class="toolbar-group">
+          <h2 style="margin:0">Export Dry-Run Plan <span class="tip" tabindex="0" data-tip="Use Select All / Unselect All (or the header checkbox) to toggle batches at once, edit names, or remove rows.">i</span></h2>
+          <span id="exp-sel-count" class="s">Selected: 0 / 0</span>
+        </div>
+        <div class="toolbar-group">
+          <button type="button" id="exp-select-all">Select All</button>
+          <button type="button" id="exp-unselect-all">Unselect All</button>
+          <button type="button" id="exp-clear-btn">Clear Plan</button>
+        </div>
+      </div>
+      <div class="card scroll"><table id="exp-tbl"></table></div>
+      <div style="margin-top:16px;display:flex;gap:12px;align-items:center;flex-wrap:wrap">
+        <button type="button" id="exp-exec-btn" class="primary">Export Approved Skeletons to CATMAID (0)</button>
+        <span class="tip" tabindex="0" data-tip="Upload approved non-overlapping fragments to CATMAID, stitch if enabled, and apply Target CATMAID Annotations + each neuron's CAVE root ID.">i</span>
+        <span class="hint" style="margin:0">Uploads only checked rows and annotates each skeleton with Target CATMAID Annotations + its CAVE root ID.</span>
+      </div>
+      <div id="exp-audit-wrap" class="hide">
+        <h2>CATMAID Export Log <span class="tip" tabindex="0" data-tip="Summary of resulting CATMAID skeleton IDs, uploaded node counts, and applied annotations (including CAVE root ID).">i</span></h2>
+        <div class="card scroll"><table id="exp-audit-tbl"></table></div>
+      </div>
+    </div>
+  </section>
+</section>
+
+<section id="panel-changelog" class="panel">
+  <div class="metrics" id="cl-metrics"></div>
+  <div class="card pad">
+    <div class="fields">
+      <label><span class="lbl-row">Where (System) <span class="tip" tabindex="0" data-tip="Filter changes by whether they modified CAVE segmentation or CATMAID skeletons.">i</span></span>
+        <select id="cl-sys"><option value="ALL">All (CAVE &amp; CATMAID)</option><option value="CAVE">CAVE Only</option><option value="CATMAID">CATMAID Only</option></select>
+      </label>
+      <label><span class="lbl-row">Search <span class="tip" tabindex="0" data-tip="Filter by root ID, CATMAID skeleton ID, project name, action, operation ID, or annotation.">i</span></span>
+        <input id="cl-search" style="width:280px" placeholder="Root ID, SKID, project, op ID, annotation...">
+      </label>
+      <a id="cl-csv-link" class="btn" target="_blank" rel="noopener">Download CSV</a>
+      <button type="button" id="cl-copy-all">Copy Register</button>
+    </div>
+    <p class="hint">Persisted automatically to <code>outputs/change_register.json</code> and <code>outputs/change_register.csv</code> across restarts.</p>
+  </div>
+  <h2>Register of Changes in CAVE and CATMAID <span class="tip" tabindex="0" data-tip="Chronological log (newest first) of every mutation made in CAVE and CATMAID.">i</span></h2>
+  <div class="card scroll"><table id="cl-tbl"></table></div>
+</section>
+
+<div id="tooltip" role="tooltip"></div>
+
+<script>
+/*app.js*/
+</script></main></body></html>

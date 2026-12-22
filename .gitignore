@@ -1,9 +1,6 @@
 .cave_catmaid_config.json
 data/
 proofreading_audit_log_*.csv
-/__pycache__
-/catmaid_cave_sync/__pycache__
+__pycache__/
 /outputs
 .Rhistory
-/catmaid_cave_sync/export/__pycache__
-/lib/__pycache__

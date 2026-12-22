@@ -2,11 +2,12 @@
 Usage: python diagnose.py <sample> <root> [--config config.json]"""
 import argparse, json, time
 import networkx as nx
-import app, splitter as bs
+from autosplit import service as autosplit, splitter as bs
+from lib import store
 
 ap = argparse.ArgumentParser(); ap.add_argument("sample"); ap.add_argument("root", type=int)
-ap.add_argument("--config", default=app.CONFIG_PATH); a = ap.parse_args()
-app.load_config(a.config); cg = app.connect(a.sample); root = a.root
+ap.add_argument("--config", default=store.CONFIG_PATH); a = ap.parse_args()
+store.load_config(a.config); cg = autosplit.connect(a.sample); root = a.root
 bs.require_latest(cg, root)
 
 geo = bs.geometry(cg)
