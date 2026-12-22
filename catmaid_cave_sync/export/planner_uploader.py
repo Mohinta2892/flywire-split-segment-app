@@ -82,7 +82,8 @@ def build_cave_export_plan(
     cut_buffer_nm: float = 400.0,
     slice_step: int = 1,
     skeletor_method: str = "wavefront",
-    min_twig_nm: float = 500.0,
+    min_twig_nm: float = 1000.0,
+    tip_trim_nm: float = 100.0,
     resample_to_nm: float = 160.0,
     min_fragment_nodes: int = 3,
     progress_callback=None,
@@ -121,6 +122,7 @@ def build_cave_export_plan(
         catmaid_coord_unit=catmaid_coord_unit,
         skeletor_method=skeletor_method,
         min_twig_nm=min_twig_nm,
+        tip_trim_nm=tip_trim_nm,
         resample_to_nm=resample_to_nm,
         progress_callback=progress_callback,
         pct_range=(8.0, 62.0),
@@ -482,6 +484,8 @@ def execute_cave_export_plan(
                     )
                     new_skid, new_nid = _extract_uploaded_ids(up_res)
                     nodes_added += len(sub_df)
+                    created_skids.append(new_skid)  # it exists in CATMAID from here on, whatever fails next
+                    created_names.append(frag_name)
 
                     anchor = frag.get("anchor")
                     target_skid = (
@@ -498,8 +502,6 @@ def execute_cave_export_plan(
                     if auto_stitch and target_skid is not None and anchor_dist is not None:
                         if anchor_dist > float(max_stitch_dist_nm):
                             _set_catmaid_neuron_name(rm, new_skid, frag_name, neuron_id=new_nid)
-                            created_skids.append(new_skid)
-                            created_names.append(frag_name)
                             notes.append(
                                 f"Kept {frag_name} (SKID {new_skid}) separate ({anchor_dist:.0f} nm from SKID {target_skid})"
                             )
@@ -518,16 +520,14 @@ def execute_cave_export_plan(
                                     max_stitch_dist_nm=max_stitch_dist_nm,
                                 )
                                 stitched_skids.append(int(target_skid))
+                                created_skids.pop()  # joined into target_skid, so it no longer exists on its own
+                                created_names.pop()
                                 notes.append(f"Stitched {frag_name} into SKID {target_skid} ({dist_nm:.0f} nm)")
                             except Exception as join_exc:
                                 _set_catmaid_neuron_name(rm, new_skid, frag_name, neuron_id=new_nid)
-                                created_skids.append(new_skid)
-                                created_names.append(frag_name)
                                 notes.append(f"Kept {frag_name} (SKID {new_skid}) separate: {join_exc}")
                     else:
                         _set_catmaid_neuron_name(rm, new_skid, frag_name, neuron_id=new_nid)
-                        created_skids.append(new_skid)
-                        created_names.append(frag_name)
 
                 final_skids = list(dict.fromkeys([*stitched_skids, *created_skids]))
                 if not final_skids and item["master_skid"] is not None:

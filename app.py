@@ -292,7 +292,36 @@ def selftest():
     wait(jid, "failed")
     j = req("/api/state")[1]["jobs"][jid]
     assert j["message"].startswith("Nothing was edited") and "CAVE token" in j["message"]
-    assert len(req("/api/changelog")[1]["entries"]) > 0
+
+    # Splits (window 1) and exports (window 2) share one register: neither may drop the other's rows
+    n = len(req("/api/changelog")[1]["entries"])
+    svc = catmaid_service.init_catmaid_service({}, d)
+    svc._build_catmaid_instance = lambda cfg: None
+    catmaid_service.execute_cave_export_plan = lambda **kw: [
+        dict(cave_root_id="1", status="SUCCESS", resulting_skids="50", fragment_names="a", nodes_added=9, annotations="", details=""),
+        dict(cave_root_id="2", status="FAILED", resulting_skids="51", fragment_names="b", nodes_added=4, annotations="", details="timeout"),
+        dict(cave_root_id="3", status="FAILED", resulting_skids="", fragment_names="", nodes_added=0, annotations="", details="timeout"),
+    ]
+    svc._run_export_execute_worker("p", {}, [], {}, "", False)
+    seen = req("/api/catmaid/state")[1]["changelog"]
+    assert len(seen) == n + 2 and [x["after_ids"] for x in seen[:2]] == ["51", "50"], seen[:3]  # newest first; 3 uploaded nothing
+    with open(store.CHANGELOG_JSON_PATH) as f:
+        assert len(json.load(f)) == n + 2
+
+    # Tip trim: a thick tube (radius 300) and a branch thinner than the trim depth (radius 60), both ending at the surface
+    import numpy as np, pandas as pd
+    from catmaid_cave_sync.export.skeletonizer import _make_clean_tree_neuron, _trim_tips
+    ang = np.linspace(0, 2 * np.pi, 24, endpoint=False)
+    tube = lambda x0, x1, r, y: [(x, y + r * np.cos(a), r * np.sin(a)) for x in np.arange(x0, x1 + 1, 20) for a in ang]
+    cap = lambda x, r, y: [(x, y + q * np.cos(a), q * np.sin(a)) for q in np.arange(0, r, 20) for a in ang]
+    surface = np.array(tube(0, 3000, 300, 0) + cap(0, 300, 0) + cap(3000, 300, 0) + tube(1500, 3000, 60, 900) + cap(3000, 60, 900))
+    trunk = [(i + 1, i or -1, i * 50, 0) for i in range(61)]  # ends at x = 0 (the root) and 3000
+    twig = [(100 + i, 99 + i if i else 31, 1500 + i * 50, 900) for i in range(31)]
+    nrn = _make_clean_tree_neuron(pd.DataFrame([(n, p, x, y, 0) for n, p, x, y in trunk + twig], columns=["node_id", "parent_id", "x", "y", "z"]), 1, "t")
+    left = _trim_tips(nrn, surface, 100).nodes
+    x_of = lambda y: sorted(left[left.y == y].x)
+    assert (x_of(0)[0], x_of(0)[-1]) == (100, 2900) and x_of(900)[0] == 1500 and 2900 <= x_of(900)[-1] < 3000, left
+    assert (left.parent_id == -1).sum() == 1 and left.parent_id[left.parent_id > 0].isin(left.node_id).all(), "must stay one tree"
     print("selftest ok")
 
 

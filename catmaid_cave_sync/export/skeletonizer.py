@@ -9,6 +9,7 @@ import navis
 import numpy as np
 import pandas as pd
 from caveclient import CAVEclient
+from scipy.spatial import cKDTree
 
 try:
     import skeletor as sk
@@ -29,7 +30,8 @@ DEFAULT_SKELETOR_CONFIG: dict = {
     "exact_step_nm": 150.0,
     "inv_dist": 1000.0,
     "remove_disconnected": 5,
-    "min_twig_nm": 500.0,
+    "min_twig_nm": 1000.0,
+    "tip_trim_nm": 100.0,
     "twig_radius_factor": 2.2,
     "resample_to_nm": 160.0,
     "max_heal_dist_nm": 2500.0,
@@ -105,7 +107,7 @@ def _skeletor_to_tree_neuron(skel_obj, rid: int) -> navis.TreeNeuron:
 
 def _prune_spurious_twigs(
     nrn: navis.TreeNeuron,
-    min_twig_nm: float = 500.0,
+    min_twig_nm: float = 1000.0,
     radius_factor: float = 2.2,
     max_passes: int = 25,
 ) -> navis.TreeNeuron:
@@ -224,6 +226,49 @@ def _prune_spurious_twigs(
 
     return _make_clean_tree_neuron(nodes, rid=int(nrn.id), name=nrn.name)
 
+
+def _trim_tips(nrn: navis.TreeNeuron, surface_nm: np.ndarray, depth_nm: float = 100.0) -> navis.TreeNeuron:
+    """Shorten each end until it sits depth_nm inside the mesh, so tips don't touch the neuron outline.
+
+    Neurites thinner than depth_nm never get that deep, so there the target is 80% of the local depth. At most
+    3 * depth_nm of cable is walked per end and branch points are never passed, so no branch disappears.
+    """
+    nodes = nrn.nodes
+    ids = nodes["node_id"].astype(np.int64).tolist()
+    parents = nodes["parent_id"].astype(np.int64).tolist()
+    pts = nodes[["x", "y", "z"]].to_numpy(dtype=np.float64)
+    xyz = dict(zip(ids, pts))
+    # ponytail: distance to mesh vertices, not faces; fine while mesh edges are shorter than depth_nm
+    depth = dict(zip(ids, cKDTree(surface_nm).query(pts)[0]))
+    nbrs: dict[int, set[int]] = {i: set() for i in ids}
+    for i, p in zip(ids, parents):
+        if p in nbrs:
+            nbrs[i].add(p)
+            nbrs[p].add(i)
+
+    for end in [i for i in ids if len(nbrs[i]) == 1]:
+        path, prev, cur, walked = [end], None, end, 0.0
+        while True:
+            nxt = next((x for x in nbrs[cur] if x != prev), None)
+            if nxt is None or len(nbrs[nxt]) != 2:
+                break
+            walked += float(np.linalg.norm(xyz[nxt] - xyz[cur]))
+            if walked > 3 * depth_nm:
+                break
+            path.append(nxt)
+            prev, cur = cur, nxt
+        target = min(depth_nm, 0.8 * max(depth[i] for i in path))
+        for i in path:
+            if depth[i] >= target:
+                break
+            for x in nbrs.pop(i):
+                nbrs[x].discard(i)
+
+    kept = nodes[nodes["node_id"].isin(list(nbrs))].copy(deep=True)
+    kept.loc[~kept["parent_id"].isin(list(nbrs)), "parent_id"] = -1  # the root end may have been trimmed
+    return _make_clean_tree_neuron(kept, rid=int(nrn.id), name=nrn.name)
+
+
 def skeletonize_cave_roots_skeletor(
     cave_client: CAVEclient,
     root_ids: list[int],
@@ -231,6 +276,7 @@ def skeletonize_cave_roots_skeletor(
     catmaid_coord_unit: str = "nm",
     skeletor_method: str | None = None,
     min_twig_nm: float | None = None,
+    tip_trim_nm: float | None = None,
     resample_to_nm: float | None = None,
     max_heal_dist_nm: float | None = None,
     skeletor_config: dict | None = None,
@@ -250,6 +296,7 @@ def skeletonize_cave_roots_skeletor(
     method = str(skeletor_method or cfg.get("method", "wavefront")).strip().lower()
     eff_min_twig = float(cfg["min_twig_nm"] if min_twig_nm is None else min_twig_nm)
     radius_factor = float(cfg.get("twig_radius_factor", 2.2)) if eff_min_twig > 0 else 0.0
+    eff_tip_trim = float(cfg["tip_trim_nm"] if tip_trim_nm is None else tip_trim_nm)
     eff_resample = float(cfg["resample_to_nm"] if resample_to_nm is None else resample_to_nm)
     eff_heal_dist = float(cfg["max_heal_dist_nm"] if max_heal_dist_nm is None else max_heal_dist_nm)
     smooth_window = int(cfg.get("smooth_window", 5))
@@ -366,6 +413,9 @@ def skeletonize_cave_roots_skeletor(
                 radius_factor=radius_factor,
                 max_passes=25,
             )
+
+        if eff_tip_trim > 0:
+            nrn = _trim_tips(nrn, mesh.vertices, eff_tip_trim)
 
         nodes = nrn.nodes.copy(deep=True)
         nodes[["x", "y", "z"]] = nodes[["x", "y", "z"]].to_numpy(dtype=np.float64) / cm_scale

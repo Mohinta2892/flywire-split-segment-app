@@ -104,7 +104,7 @@ def load_changelog():
             data = json.load(f)
         if isinstance(data, list):
             with lock:
-                changelog[:] = data
+                changelog[:] = sorted(data, key=lambda x: int(x.get("id", 0)))  # older files may be newest-first
     except Exception:
         pass
 

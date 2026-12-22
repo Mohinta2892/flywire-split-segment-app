@@ -228,11 +228,14 @@ label:hover .tip,.card:hover h2 .tip,.subsec-head:hover .tip,.tab:hover .tip,.ti
           <option value="teasar">TEASAR (Mesh)</option>
         </select>
       </label>
-      <label><span class="lbl-row">Resample (nm) <span class="tip" tabindex="0" data-tip="Target inter-node spacing (nm) after mesh skeletonization, bounded healing, and smoothing (default 160 nm).">i</span></span>
+      <label><span class="lbl-row">Resample (nm) <span class="tip" tabindex="0" data-tip="Target inter-node spacing (nm) after mesh skeletonization, bounded healing, and smoothing.">i</span></span>
         <input id="exp-resample" type="number" min="16" value="160">
       </label>
-      <label><span class="lbl-row">Twig Prune (nm) <span class="tip" tabindex="0" data-tip="Iteratively prune terminal surface twigs shorter than this length (nm) before and after smoothing/resampling (default 500 nm; 0 = off).">i</span></span>
-        <input id="exp-twig" type="number" min="0" value="500">
+      <label><span class="lbl-row">Twig Prune (nm) <span class="tip" tabindex="0" data-tip="Iteratively prune terminal surface twigs shorter than this length (nm) before and after smoothing/resampling (0 = off). Real branches shorter than this are removed too.">i</span></span>
+        <input id="exp-twig" type="number" min="0" value="1000">
+      </label>
+      <label><span class="lbl-row">Tip Trim (nm) <span class="tip" tabindex="0" data-tip="Shorten each skeleton end until it sits this deep (nm) inside the neuron, so tips don't touch the outline (0 = off). Thin neurites use their own depth, and no branch is removed.">i</span></span>
+        <input id="exp-tip" type="number" min="0" value="100">
       </label>
       <label><span class="lbl-row">CATMAID Search Annotations <span class="tip" tabindex="0" data-tip="Optional: restrict overlap checks to skeletons with these CATMAID annotations. Leave blank to automatically check only the tight 3D path around the CAVE neuron.">i</span></span>
         <input id="exp-search-ann" placeholder="Optional (blank = local path)">
@@ -253,7 +256,7 @@ label:hover .tip,.card:hover h2 .tip,.subsec-head:hover .tip,.tab:hover .tip,.ti
       <button type="button" id="exp-plan-btn" class="primary">Build Export Dry-Run Plan</button>
       <span class="tip" tabindex="0" data-tip="Run mesh skeletonization, preview pairing, node counts, and editable neuron names before uploading anything to CATMAID.">i</span>
     </div>
-    <p class="hint">Uses <b>skeletor + navis</b> (mesh cleanup &rarr; skeletonize &rarr; bounded heal &rarr; twig prune &rarr; smooth &rarr; resample &rarr; post-resample twig prune). Each exported skeleton automatically includes its <b>CAVE root ID</b> (and paired CATMAID SKID) in its name and receives its <b>CAVE root ID</b> as a CATMAID annotation.</p>
+    <p class="hint">Uses <b>skeletor + navis</b> (mesh cleanup &rarr; skeletonize &rarr; bounded heal &rarr; twig prune &rarr; smooth &rarr; resample &rarr; post-resample twig prune &rarr; tip trim). Each exported skeleton automatically includes its <b>CAVE root ID</b> (and paired CATMAID SKID) in its name and receives its <b>CAVE root ID</b> as a CATMAID annotation.</p>
 
     <div id="exp-prog-wrap" class="pbar-wrap hide">
       <div class="pbar-head">
@@ -815,6 +818,16 @@ $('cm-exec-btn').onclick=cmSafe(async()=>{
   await drawCatmaid();
 });
 
+/* Export settings: show each default in its info tip, and start from the values last changed in this browser */
+document.querySelectorAll('#sec-2-3 .grid-fields label').forEach(l=>{
+  const c=l.querySelector('input,select');if(!c)return;
+  const opt=c.options&&[...c.options].find(o=>o.defaultSelected),def=opt?opt.value:c.defaultValue;
+  l.querySelector('.tip').dataset.tip+=` Default: ${opt?opt.text:def||'blank'}.`;
+  if(!opt&&c.type!=='number')return;
+  const key='catmaid.'+c.id;c.value=localStorage.getItem(key)||def;
+  c.onchange=()=>{c.value=c.value||def;c.value===def?localStorage.removeItem(key):localStorage.setItem(key,c.value)};
+});
+
 $('exp-plan-btn').onclick=expSafe(async()=>{
   const proj=$('cm-proj').value;
   if(!proj||!cmConfiguredSet.has(proj))throw new Error('Complete and save the first-time CATMAID & resolution setup above first.');
@@ -823,7 +836,8 @@ $('exp-plan-btn').onclick=expSafe(async()=>{
     cave_roots:$('exp-roots').value,
     base_neuron_name:$('exp-name').value,
     skeletor_method:$('exp-method').value||'wavefront',
-    min_twig_nm:$('exp-twig').value===''?500:+$('exp-twig').value,
+    min_twig_nm:$('exp-twig').value===''?1000:+$('exp-twig').value,
+    tip_trim_nm:$('exp-tip').value===''?100:+$('exp-tip').value,
     resample_to_nm:+$('exp-resample').value||160,
     search_annotations:$('exp-search-ann').value,
     cut_buffer_nm:+$('exp-buffer').value||400,

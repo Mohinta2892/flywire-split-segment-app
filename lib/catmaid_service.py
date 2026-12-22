@@ -1,6 +1,5 @@
 """Backend service orchestrating CATMAID <-> CAVE bidirectional proofreading, exports, and audit logging."""
 import contextlib
-import csv
 import inspect
 import io
 import json
@@ -9,7 +8,6 @@ import threading
 import time
 import urllib.parse
 import warnings
-from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Callable
 
@@ -23,10 +21,7 @@ from catmaid_cave_sync.export import build_cave_export_plan, execute_cave_export
 from catmaid_cave_sync.export.catmaid_matcher import _get_neurons_fast, _no_pymaid_cache
 from catmaid_cave_sync.export.retry import retry_call
 from catmaid_cave_sync.spatial_mapper import map_nodes_to_cave
-
-
-def _utc_now_str() -> str:
-    return datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S")
+from lib import store
 
 
 def _parse_int_list(raw: Any) -> list[int]:
@@ -65,8 +60,6 @@ class CatmaidService:
         self.proj_cfg_path = self.base_dir / ".cave_catmaid_config.json"
         self.outputs_dir = self.base_dir / "outputs"
         self.cache_dir = self.outputs_dir / "catmaid_swc_cache"
-        self.changelog_json_path = self.outputs_dir / "change_register.json"
-        self.changelog_csv_path = self.outputs_dir / "change_register.csv"
 
         self.outputs_dir.mkdir(parents=True, exist_ok=True)
         self.cache_dir.mkdir(parents=True, exist_ok=True)
@@ -74,7 +67,6 @@ class CatmaidService:
         self._lock = threading.Lock()
         self._projects: dict[str, dict] = self._load_projects()
         self._active_project: str | None = next(iter(self._projects.keys()), None)
-        self._changelog: list[dict] = self._load_changelog()
 
         # CATMAID -> CAVE state
         self._status = "idle"
@@ -143,86 +135,6 @@ class CatmaidService:
 
     def _save_projects(self) -> None:
         self.proj_cfg_path.write_text(json.dumps(self._projects, indent=2), encoding="utf-8")
-
-    def _load_changelog(self) -> list[dict]:
-        if not self.changelog_json_path.exists():
-            return []
-        try:
-            data = json.loads(self.changelog_json_path.read_text(encoding="utf-8"))
-            return data if isinstance(data, list) else []
-        except Exception:
-            return []
-
-    def _persist_changelog(self) -> None:
-        self.changelog_json_path.write_text(json.dumps(self._changelog, indent=2), encoding="utf-8")
-        fieldnames = [
-            "id",
-            "timestamp",
-            "system",
-            "project",
-            "target",
-            "action",
-            "before_ids",
-            "after_ids",
-            "operation_id",
-            "summary",
-        ]
-        with self.changelog_csv_path.open("w", newline="", encoding="utf-8") as fh:
-            writer = csv.DictWriter(fh, fieldnames=fieldnames, extrasaction="ignore")
-            writer.writeheader()
-            for row in self._changelog:
-                writer.writerow(row)
-
-    def _record_change(
-        self,
-        system: str,
-        project: str,
-        action: str,
-        before_ids: str,
-        after_ids: str,
-        operation_id: str,
-        summary: str,
-        target: str = "",
-    ) -> None:
-        with self._lock:
-            next_id = (max((int(x.get("id", 0)) for x in self._changelog), default=0)) + 1
-            entry = {
-                "id": next_id,
-                "timestamp": _utc_now_str(),
-                "system": system,
-                "project": project,
-                "target": target,
-                "action": action,
-                "before_ids": str(before_ids),
-                "after_ids": str(after_ids),
-                "operation_id": str(operation_id or ""),
-                "summary": summary,
-            }
-            self._changelog.insert(0, entry)
-            self._persist_changelog()
-
-    def changelog_csv(self) -> str:
-        with self._lock:
-            if self.changelog_csv_path.exists():
-                return self.changelog_csv_path.read_text(encoding="utf-8")
-            buf = io.StringIO()
-            fieldnames = [
-                "id",
-                "timestamp",
-                "system",
-                "project",
-                "target",
-                "action",
-                "before_ids",
-                "after_ids",
-                "operation_id",
-                "summary",
-            ]
-            writer = csv.DictWriter(buf, fieldnames=fieldnames, extrasaction="ignore")
-            writer.writeheader()
-            for row in self._changelog:
-                writer.writerow(row)
-            return buf.getvalue()
 
     def _build_cave_client(self, cfg: dict) -> CAVEclient:
         ds = str(cfg.get("cave_datastack") or "").strip()
@@ -303,7 +215,7 @@ class CatmaidService:
                 "export_elapsed_sec": self._export_elapsed_sec,
                 "export_plan": self._export_plan,
                 "export_audit": self._export_audit,
-                "changelog": list(self._changelog),
+                "changelog": store.changelog[::-1],
             }
 
     def probe_resolutions(self, d: dict) -> dict:
@@ -740,7 +652,7 @@ class CatmaidService:
                         "operation_id": op_id,
                         "error": "",
                     })
-                    self._record_change(
+                    store.record_change(
                         system="CAVE",
                         project=proj,
                         target=f"SKID {sp.get('source_skid')} vs {sp.get('sink_skids')}",
@@ -802,7 +714,7 @@ class CatmaidService:
                         "operation_id": op_id,
                         "error": "",
                     })
-                    self._record_change(
+                    store.record_change(
                         system="CAVE",
                         project=proj,
                         target=f"SKID {skid}",
@@ -848,7 +760,8 @@ class CatmaidService:
 
         base_neuron_name = str(d.get("base_neuron_name") or "").strip()
         skeletor_method = str(d.get("skeletor_method") or "wavefront").strip().lower()
-        min_twig_nm = float(d.get("min_twig_nm") if d.get("min_twig_nm") is not None else 500.0)
+        min_twig_nm = float(d.get("min_twig_nm") if d.get("min_twig_nm") is not None else 1000.0)
+        tip_trim_nm = float(d.get("tip_trim_nm") if d.get("tip_trim_nm") is not None else 100.0)
         resample_to_nm = float(d.get("resample_to_nm") if d.get("resample_to_nm") is not None else 160.0)
         search_annotations = str(d.get("search_annotations") or "").strip()
         cut_buffer_nm = float(d.get("cut_buffer_nm") if d.get("cut_buffer_nm") is not None else 400.0)
@@ -881,6 +794,7 @@ class CatmaidService:
                 slice_step,
                 skeletor_method,
                 min_twig_nm,
+                tip_trim_nm,
                 resample_to_nm,
             ),
             daemon=True,
@@ -899,6 +813,7 @@ class CatmaidService:
         slice_step: int,
         skeletor_method: str,
         min_twig_nm: float,
+        tip_trim_nm: float,
         resample_to_nm: float,
     ) -> None:
         def on_progress(msg: str, pct: float | None = None) -> None:
@@ -927,6 +842,7 @@ class CatmaidService:
                 "cut_buffer_nm": cut_buffer_nm,
                 "slice_step": slice_step,
                 "skeletor_method": skeletor_method,
+                "tip_trim_nm": tip_trim_nm,
                 "resample_to_nm": resample_to_nm,
                 "progress_callback": on_progress,
             }
@@ -1017,9 +933,11 @@ class CatmaidService:
 
             succeeded_roots: set[str] = set()
             for item in audit:
-                if item.get("status") == "SUCCESS":
+                ok = item.get("status") == "SUCCESS"
+                if ok:
                     succeeded_roots.add(str(item.get("cave_root_id", "")))
-                    self._record_change(
+                if ok or item.get("resulting_skids"):  # a failed export may still have uploaded some skeletons
+                    store.record_change(
                         system="CATMAID",
                         project=proj,
                         target=f"CAVE {item.get('cave_root_id')}",
@@ -1028,7 +946,8 @@ class CatmaidService:
                         after_ids=str(item.get("resulting_skids", "")),
                         operation_id="",
                         summary=(
-                            f"Exported {item.get('fragment_names')} ({item.get('nodes_added')} nodes)"
+                            ("" if ok else f"Export failed part-way ({item.get('details')}). ")
+                            + f"Exported {item.get('fragment_names')} ({item.get('nodes_added')} nodes)"
                             + (f" [{item.get('annotations')}]" if item.get("annotations") else "")
                         ),
                     )
@@ -1093,14 +1012,6 @@ def public_state() -> dict:
 
 get_state = public_state
 state = public_state
-
-
-def changelog_csv() -> str:
-    return _svc().changelog_csv()
-
-
-get_changelog_csv = changelog_csv
-export_changelog_csv = changelog_csv
 
 
 # --- POST route functions (return (http_code, payload_dict)) ---
