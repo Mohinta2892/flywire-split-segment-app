@@ -112,7 +112,7 @@ def selftest():
 
     calls = []
     autosplit.connect = lambda sample: (calls.append(("connect", sample)), FakeCG())[1]
-    store.paths = lambda root: ("p", "l")
+    store.paths = lambda root: (os.path.join(d, "p"), os.path.join(d, "l"))  # a picked merge point writes here
     bs.preview = lambda cg, r, p: (
         calls.append(("preview", r)),
         dict(passed=r != 3, legal=True, source_l2=1, sink_l2=1, both_l2=0, neither_l2=0, missing_sv=0, total_sv=9, links=0, seconds=0),
@@ -268,6 +268,27 @@ def selftest():
     wait(jid, "failed")
     j = req("/api/state")[1]["jobs"][jid]
     assert j["message"].startswith("Nothing was edited") and "CAVE token" in j["message"]
+
+    # Merge points: finding them edits nothing; only a clean one can be split, and only when picked
+    spot = lambda passed: dict(why="w", voxel=[1, 2, 3], res=[8, 8, 8], of=2, thickness=False, passed=passed, sizes=[20, 30], terminals=dict(root=22, passed=passed))
+    bs.hot_splits = lambda cg, r, p, shape: iter([spot(False), spot(True)])
+    autosplit.connect = lambda sample: FakeCG()
+    before = len(calls)
+    assert req("/api/start", dict(sample="NGC-11", root="22", preview=True, hot="yes"))[0] == 400
+    assert req("/api/start", dict(sample="NGC-11", root="22", preview=True, hot=True))[0] == 200
+    jid = len(store.jobs) - 1
+    wait(jid, "hot")
+    j = req("/api/state")[1]["jobs"][jid]
+    assert len(j["candidates"]) == 2 and j["message"].startswith("1 of 2") and len(calls) == before, "finding must not edit"
+    assert req("/api/act", dict(id=jid, action="split_at", pick=0))[0] == 409, "a cut that failed its preview"
+    assert req("/api/act", dict(id=jid, action="split_at", pick=2))[0] == 409 and req("/api/act", dict(id=jid, action="split_at"))[0] == 409
+    assert req("/api/act", dict(id=jid, action="split_at", pick=1))[0] == 200
+    wait(jid, "split")
+    for _ in range(200):  # the register row is written just after the status
+        if store.changelog and store.changelog[-1]["action"] == "Merge Point Split":
+            break
+        time.sleep(.02)
+    assert calls[-1][0] == "execute" and store.changelog[-1]["action"] == "Merge Point Split"
 
     # Splits (window 1) and exports (window 2) share one register: neither may drop the other's rows
     n = len(req("/api/changelog")[1]["entries"])

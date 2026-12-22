@@ -1,16 +1,75 @@
 """Checks for autosplit/splitter.py against a fake chunkedgraph."""
-import json
+import json, os, tempfile
 
 import networkx as nx
 import numpy as np
 
 from autosplit.splitter import (BAD_TERMINAL, OVERLAP, RETRIES, BeforeEdit, choose_terminals, chunk_points,
-                                chunk_xyz, execute, geometry, preview)
+                                chunk_xyz, execute, geometry, hot_points, hot_splits, preview)
+
+
+def check_hot_points():
+    """Crossing, touching and thick-on-thin merges are found on made-up neurites; ordinary branches are not."""
+    node = lambda x, y: (2 << 56) | (x << 49) | (y << 42) | 1
+    line = lambda pts: [node(x, y) for x, y in pts]
+    across, down = line((x, 20) for x in range(5, 36)), line((20, y) for y in range(5, 36))
+    pos = lambda g: {n: chunk_xyz([n])[0] * 2000 for n in g}
+
+    def graph(*paths):
+        g = nx.Graph()
+        for p in paths:
+            nx.add_path(g, p)
+        return g
+
+    def sides(c):
+        return {frozenset(n for arm in c[s] for n in arm) for s in ("source", "sink")}
+
+    def lies_on(c, one, two):
+        a, b = sides(c)
+        return (a <= set(one) and b <= set(two)) or (a <= set(two) and b <= set(one))
+
+    cross = graph(across, down)
+    (c,) = hot_points(cross, pos(cross))
+    assert lies_on(c, across, down), "a crossing must pair each neurite's two ends"
+    other = line((x, 22) for x in range(5, 36))  # a second neurite running through, joined by one short link
+    touch = graph(across, other, line([(20, 20), (20, 21), (20, 22)]))
+    (c,) = hot_points(touch, pos(touch))
+    assert lies_on(c, across, other), "two neurites joined by a short link must be separated"
+    stem = line((20, y) for y in range(20, 36))
+    branch = graph(across, stem)
+    radius = lambda thick: {n: (thick if n in stem[1:] else 200) for n in branch}
+    assert hot_points(branch, pos(branch)) == [] and hot_points(branch, pos(branch), radius(100)) == [], "an ordinary branch"
+    (c,) = hot_points(branch, pos(branch), radius(800))
+    assert "thicker" in c["why"] and lies_on(c, stem, across), c["why"]
+    twig = graph(across, line((20, y) for y in range(20, 25)), line((20, y) for y in range(20, 15, -1)))
+    assert hot_points(twig, pos(twig)) == [], "two short twigs are not a second neuron"
+
+    mid = node(20, 20)
+    leaves = {n: [n + 1] for n in cross}
+    leaves[mid] = [mid + 1, mid + 2]
+    one, two = {n + 1 for n in across if n != mid} | {mid + 1}, {n + 1 for n in down if n != mid} | {mid + 2}
+
+    class CG:
+        is_latest_roots = staticmethod(lambda r: [True])
+        get_leaves = staticmethod(lambda r, stop_layer=1: np.array(list(cross)))
+        level2_chunk_graph = staticmethod(lambda r: [list(e) for e in cross.edges])
+        get_leaves_many = staticmethod(lambda ids, stop_layer=1: {n: leaves[n] for n in ids})
+
+        def preview_split(self, sp_, tp, r, source_supervoxels, sink_supervoxels, return_additional_ccs):
+            a, b = (one, two) if set(source_supervoxels) <= one else (two, one)
+            assert set(source_supervoxels) <= a and set(sink_supervoxels) <= b, "terminals must stay on their neurite"
+            return sorted(a), sorted(b), True, []
+
+    path = os.path.join(tempfile.mkdtemp(), "t.json")
+    (r,) = list(hot_splits(CG(), 1, path))
+    assert r["passed"] and r["sizes"] == [30, 30] and r["of"] == 1 and not r["thickness"] and r["terminals"]["root"] == 1, r
+    shape = lambda ids: {n: {"rep_coord_nm": list(pos(cross)[n]), "max_dt_nm": 200} for n in ids}
+    assert next(hot_splits(CG(), 1, path, shape))["thickness"]
 
 
 def selftest():
     """Terminals, preview and execute on a two-lobe graph with a fake chunkedgraph. Makes no CAVE calls."""
-    import os, tempfile
+    check_hot_points()
     node = lambda x, y: (2 << 56) | (x << 49) | (y << 42) | 1
     g = nx.grid_2d_graph(10, 10); lobe2 = nx.grid_2d_graph(10, 10)
     full = nx.Graph(); full.add_edges_from((node(*u), node(*v)) for u, v in g.edges)

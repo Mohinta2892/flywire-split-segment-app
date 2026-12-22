@@ -26,6 +26,7 @@
   <label><span class="lbl-row">Rounds <span class="tip" tabindex="0" data-tip="Number of recursive binary split rounds (1 round = 1 cut into 2 pieces; N rounds = up to 2^N - 1 cuts).">i</span></span><input id="rounds" type="number" min="1" value="1" required></label>
   <label class="check"><input id="preview" type="checkbox" checked> Preview first <span class="tip" tabindex="0" data-tip="Simulate the min-cut first without editing CAVE. If the preview passes quality checks, the split runs automatically.">i</span></label>
   <button class="primary">Start</button>
+  <span class="lbl-row"><button type="button" id="hot">Find merge points</button> <span class="tip" tabindex="0" data-tip="Looks for places where two neurites seem to cross or stick together, and previews a cut at each. Nothing changes until you choose Split here.">i</span></span>
 </div>
 <p id="hint" class="hint"></p><div id="err" role="alert"></div></form>
 <h2>Progress <span class="tip" tabindex="0" data-tip="Live status of queued, previewing, and completed auto-split jobs.">i</span></h2><div class="card scroll"><table id="jobs"></table></div>

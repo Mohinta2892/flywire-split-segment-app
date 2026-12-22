@@ -68,7 +68,8 @@ The first prints a URL: open it, log in, and copy the token into the second. No 
 3. Set **Rounds** to keep cutting automatically (up to 6). Each round cuts the two large pieces from the previous one, so A → B + C, then B → B0 + B1 and C → C0 + C1. N rounds is at most 2^N − 1 edits.
    - With **Preview first**, every cut, including the first, runs its own preview and splits without asking if that passes.
    - Unticked, you confirm once and no cut in the tree is previewed.
-4. Follow the jobs under **Progress**, where each piece is nested under its parent. A finished split lists its op number and new root IDs. **Copy** next to a result copies it with the sample, segment, status and, for errors, the full server response (the page shows only the server's message).
+4. **Find merge points** is the other way in: it lists up to 5 places where two neurites look stuck together (four arms that pair into two straight paths, or, with an L2 cache, a much thicker arm on a thinner neurite), previews a cut at each, and splits only the one you pick. `hot_points` in `splitter.py` ranks them. It has been tried on made-up neurons only.
+5. Follow the jobs under **Progress**, where each piece is nested under its parent. A finished split lists its op number and new root IDs. **Copy** next to a result copies it with the sample, segment, status and, for errors, the full server response (the page shows only the server's message).
 
 A branch stops, while the others continue, if its preview fails, its cut can't be verified or doesn't separate the sides, or its outcome is unknown. Pieces under 10 L2 nodes and small fragments aren't cut. **Re-check** doesn't resume a stopped branch; paste a new ID in to continue it.
 

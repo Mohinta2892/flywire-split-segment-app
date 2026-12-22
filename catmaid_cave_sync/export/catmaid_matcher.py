@@ -440,4 +440,4 @@ def decimate_subtree_by_slices(
         "x": out_coords[:, 0],
         "y": out_coords[:, 1],
         "z": out_coords[:, 2],
-    })
+    })

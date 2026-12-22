@@ -131,6 +131,7 @@ td:first-child{white-space:nowrap}
 .th-check{display:inline-flex;align-items:center;gap:6px;cursor:pointer;user-select:none}
 code{font-family:var(--mono);font-size:.92em}
 .fields>.tip{align-self:center}
+.spots{margin:10px 0 0;padding-left:20px}.spots li{margin-top:10px}.spots button{margin:4px 6px 0 0}.spots .hint{margin:0}
 /* the register has eight columns: let time wrap and keep room for the description */
 #cl-tbl th,#cl-tbl td{padding:10px 8px}#cl-tbl .time{white-space:normal;min-width:92px}#cl-tbl td:last-child{min-width:240px;white-space:normal}
 

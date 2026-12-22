@@ -4,8 +4,8 @@ $('cl-csv-link').href='api/changelog.csv?token='+encodeURIComponent(T);
 const api=async(p,b)=>{const r=await fetch(p,{method:b?'POST':'GET',headers:{'X-Token':T},body:b&&JSON.stringify(b)});const j=await r.json();
  if(!r.ok)throw new Error(j.error||r.status);return j};
 const LABEL={queued:'Queued',previewing:'Previewing',splitting:'Splitting',preview_passed:'Preview passed',preview_failed:'Preview failed',split:'Split',
- not_separated:'Split, sides not separated',failed:'Failed',unknown:'Outcome unknown'};
-const CLS={preview_passed:'good',split:'good',preview_failed:'bad',failed:'bad',unknown:'bad',not_separated:'bad',queued:'busy',previewing:'busy',splitting:'busy'};
+ not_separated:'Split, sides not separated',failed:'Failed',unknown:'Outcome unknown',hot:'Merge points found'};
+const CLS={hot:'good',preview_passed:'good',split:'good',preview_failed:'bad',failed:'bad',unknown:'bad',not_separated:'bad',queued:'busy',previewing:'busy',splitting:'busy'};
 const el=(t,txt,c)=>{const e=document.createElement(t);if(txt!=null)e.textContent=txt;if(c)e.className=c;return e};
 const safe=f=>async()=>{try{$('err').textContent='';await f();await draw()}catch(e){$('err').textContent=e.message}};
 const btn=(txt,fn,c)=>{const b=el('button',txt,c);b.onclick=safe(fn);return b};
@@ -44,6 +44,13 @@ const edit=(r,n)=>confirm(n>1?`Up to ${2**n-1} real edits over ${n} rounds, star
 function hint(){const n=+$('rounds').value||1;$('hint').textContent=(n>1?`Up to ${2**n-1} edits and ${2**n} large pieces. `:'')+($('preview').checked
  ?(n>1?'Each cut is previewed first and made without asking if its preview passes.':'The cut is made without asking if its preview passes.')
  :(n>1?'No previews: every cut is made without asking, after one confirmation.':'No preview: the cut is made after one confirmation.'))}
+/* Likely merge points on a segment, each with its preview and a button that really splits there */
+const spots=j=>{const ol=el('ol',null,'spots');j.candidates.forEach((c,i)=>{const li=el('li'),at=c.voxel.join(', ');
+ li.append(el('strong',c.why),el('div',`at ${at} (voxels of ${c.res.join(' x ')} nm)`),
+  el('div',c.passed?`Clean cut: ${c.sizes[0]} / ${c.sizes[1]} L2`:c.error?`Preview error: ${c.error}`:'No clean cut here','hint'));
+ const copy=el('button','Copy position','copy');copy.onclick=()=>copyText(at,copy);li.append(copy);
+ if(c.passed&&j.status=='hot')li.append(btn('Split here',()=>confirm(`Real edit on ${j.root} at ${at}. It can't be cancelled. Continue?`)?api('/api/act',{id:j.id,action:'split_at',pick:i}):0,'danger'));
+ ol.append(li)});return ol};
 function row(j,now,depth){const r=el('tr'),seg=el('td',null,'id'),st=el('td'),a=el('td'),n=j.rounds||1;seg.style.paddingLeft=14+Math.max(0,depth-1)*24+'px';if(depth)seg.append(el('span',null,'branch'));seg.append(chip(j.root));
  if(depth+n>1)seg.append(el('span',`Round ${depth+1} of ${depth+n}`,'round'));
  st.append(el('span',LABEL[j.status]||j.status,'s '+(CLS[j.status]||'')));
@@ -54,6 +61,7 @@ function row(j,now,depth){const r=el('tr'),seg=el('td',null,'id'),st=el('td'),a=
  if(j.message){const b=el('button','Copy','copy');b.title='Copy the full result, including any raw server error';
   b.onclick=()=>copyText(`${j.sample} ${j.root} ${LABEL[j.status]||j.status}\n${j.message}`+(j.detail?`\n\nFull error:\n${j.detail}`:''),b);m.append(b)}
  if(j.pieces)m.append(sizes(j.pieces));
+ if(j.candidates)m.append(spots(j));
  r.append(el('td',j.sample),seg,st,m,a);return r}
 const selecting=()=>{const s=getSelection();return s&&!s.isCollapsed&&$('jobs').contains(s.anchorNode)};
 async function draw(){const d=await api('/api/state');if(selecting())return;const s=$('sample');if(!s.options.length)for(const x of d.samples)s.append(new Option(x,x));$('rounds').max=d.max_rounds;
@@ -63,6 +71,8 @@ async function draw(){const d=await api('/api/state');if(selecting())return;cons
  const walk=(j,depth)=>{t.append(row(j,d.now,depth));(kids[j.id]||[]).forEach(c=>walk(c,depth+1))};
  d.jobs.filter(j=>j.parent==null).reverse().forEach(j=>walk(j,0))}
 $('f').oninput=hint;hint();
+$('hot').onclick=safe(async()=>{const root=$('root').value.trim();if(!root){$('root').focus();throw new Error('Enter a segment ID first.')}
+ await api('/api/start',{sample:$('sample').value,root,preview:true,hot:true});$('root').value=''});
 $('f').onsubmit=e=>{e.preventDefault();safe(async()=>{const root=$('root').value.trim(),preview=$('preview').checked,rounds=+$('rounds').value;if(!preview&&!edit(root,rounds))return;
  await api('/api/start',{sample:$('sample').value,root,preview,rounds});$('root').value=''})()};
 draw().catch(e=>$('err').textContent=e.message);setInterval(()=>draw().catch(e=>$('err').textContent='Lost contact with the server: '+e.message),3000);
