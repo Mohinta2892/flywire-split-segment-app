@@ -8,11 +8,8 @@ from scipy.sparse.linalg import eigsh
 MIN_SMALLER_SIDE, MAX_MISSING = 0.10, 0.01  # preview pass criteria, fractions of L2 nodes and supervoxels
 MIN_L2 = 10  # too few nodes to choose terminals
 BAD_TERMINAL, RETRIES = "Invalid vertex index", 3  # server error when a terminal supervoxel is missing from its cut graph
-OVERLAP = "irreparably overlap"  # server error when paths joining one side's terminals cross the other side's paths
+OVERLAP = "irreparably"  # server error when one side's paths cross the other's; it has been worded in either order
 BITS, CHUNK_VOXELS, NM_PER_VOXEL = 7, 256, 8  # NGC defaults, used only when the chunkedgraph doesn't report its geometry
-REACH = 4  # L2 hops followed along each arm of a junction to see where it heads
-STRAIGHT = 0.5  # how straight two arms must be to count as one neurite passing through (within about 60 degrees)
-THICK = 2.0  # a side arm this many times thicker than the neurite it joins is suspicious
 
 
 class BeforeEdit(Exception):
@@ -103,84 +100,14 @@ def require_latest(cg, root):
         raise ValueError(f"not the latest root; latest: {', '.join(str(int(x)) for x in cg.get_latest_roots(root))}")
 
 
-def pack(root, geo, pos, leaves, S, T, core):
-    """The terminal file that preview and execute use. pos: L2 node -> position in nm."""
-    return dict(root=root, geometry=geo, source_points=[pos[x] for x in S], sink_points=[pos[x] for x in T],
-                source_supervoxels=[leaves[x][0] for x in S], sink_supervoxels=[leaves[x][0] for x in T],
-                source_core=core[0], sink_core=core[1], passed=False)
-
-
-def arms(g, centre):
-    """The pieces of nearby graph that leave centre and run REACH hops or more. -> [{L2 node: hops from centre}]"""
-    depth = nx.multi_source_dijkstra_path_length(g, centre, cutoff=REACH)
-    near = g.subgraph([n for n, d in depth.items() if d])
-    return [{n: depth[n] for n in c} for c in nx.connected_components(near) if max(depth[n] for n in c) == REACH]
-
-
-def hot_points(g, pos, thick=None, top=5):
-    """Places where two neurites look joined by mistake, best first. pos: L2 node -> nm; thick: L2 node -> radius in nm.
-    Two shapes are looked for, at one node or across a short link: four arms that pair into two straight paths, and
-    (only with thickness) a much thicker arm on the side of a straight thinner neurite."""
-    thick = thick or {}
-    junctions = {n for n, d in g.degree() if d >= 3}
-    centres = {frozenset(path) for v in junctions for w, path in nx.single_source_shortest_path(g, v, cutoff=2).items() if w in junctions}
-    found = []
-    for centre in centres:
-        a = sorted(arms(g, centre), key=len, reverse=True)[:4]
-        if len(a) < 3: continue
-        at = np.mean([pos[n] for n in centre], axis=0)
-        unit = lambda v: v / (np.linalg.norm(v) or 1)
-        base = [np.mean([pos[c] for n, d in x.items() if d == 1 for c in g[n] if c in centre], axis=0) for x in a]  # where it leaves
-        far = [np.mean([pos[n] for n, d in x.items() if d > REACH // 2], axis=0) for x in a]
-        h = [unit(f - b) for f, b in zip(far, base)]
-
-        def straight(i, j):  # 1 when the two arms are one straight line through the junction, not two parallel ones
-            u = unit(far[j] - far[i])
-            return float(min(-h[i] @ h[j], -h[i] @ u, h[j] @ u))
-
-        if len(a) == 4:
-            score, p, q = max((min(straight(*p), straight(*q)), p, q) for p, q in (((0, 1), (2, 3)), ((0, 2), (1, 3)), ((0, 3), (1, 2))))
-            why, source, sink = "Two neurites seem to cross or touch", [a[i] for i in p], [a[i] for i in q]
-        else:
-            score, i, j = max((straight(i, j), i, j) for i, j in ((0, 1), (0, 2), (1, 2)))
-            k = 3 - i - j
-            r = [[thick[n] for n, d in x.items() if d > 1 and n in thick] for x in a]
-            if score < STRAIGHT or not all(r): continue
-            r = [float(np.median(x)) for x in r]
-            if r[k] < THICK * max(r[i], r[j]): continue
-            why = f"A process {r[k] / max(r[i], r[j]):.1f} times thicker joins a thinner neurite"
-            score, source, sink = 1 - max(r[i], r[j]) / r[k], [a[k]], [a[i], a[j]]
-        if len(a) == 4 and score < STRAIGHT: continue
-        found.append(dict(why=why, score=score, at=at.tolist(), centre=centre, source=source, sink=sink))
-    picked, taken = [], set()
-    for c in sorted(found, key=lambda c: (-c["score"], len(c["centre"]), min(c["centre"]))):
-        if c["centre"] & taken: continue  # the same place seen twice
-        pieces = list(nx.connected_components(g.subgraph(set(g) - c["centre"])))  # slow on big graphs, hence only here
-        small = min(sum(len(p) for p in pieces if any(p & x.keys() for x in c[side])) for side in ("source", "sink"))
-        if small < MIN_L2: continue  # a twig, not another neuron
-        picked.append(dict(c, rank=c["score"] + small / len(g)))  # bigger pieces first among equally convincing places
-        taken |= set(nx.multi_source_dijkstra_path_length(g, c["centre"], cutoff=REACH))
-        if len(picked) == 4 * top: break
-    return sorted(picked, key=lambda c: -c["rank"])[:top]
-
-
-def arm_terminals(side, ok=None, k=5):
-    """Up to k nodes per arm, away from the junction, preferring ok ones."""
-    out = []
-    for arm in side:
-        far = [n for n, d in arm.items() if d > 1]
-        out += sorted([n for n in far if ok is None or n in ok] or far, key=lambda n: (-arm[n], n))[:k]
-    return out
-
-
 def terminals(cg, root, path):
     """Choose terminals and save them to path. Points are chunk centres in nm, which the server accepts as approximate."""
     ids, g = l2_graph(cg, root); geo = geometry(cg)
     if len(ids) < MIN_L2: raise ValueError(f"only {len(ids)} L2 nodes: too small to split (minimum {MIN_L2})")
     leaves = {int(k): [int(s) for s in v] for k, v in cg.get_leaves_many(ids, stop_layer=1).items()}
-    pos = dict(zip(ids, chunk_points(ids, geo)))
-    S, T, core = choose_terminals(g, pos, ok={x for x in ids if len(leaves[x]) > 1})
-    t = pack(root, geo, pos, leaves, S, T, core)
+    S, T, (nS, nT) = choose_terminals(g, dict(zip(ids, chunk_points(ids, geo))), ok={x for x in ids if len(leaves[x]) > 1})
+    t = dict(root=root, geometry=geo, source_points=chunk_points(S, geo), sink_points=chunk_points(T, geo), source_supervoxels=[leaves[x][0] for x in S],
+             sink_supervoxels=[leaves[x][0] for x in T], source_core=nS, sink_core=nT, passed=False)
     with open(path, "w") as f: json.dump(t, f)
     return t, ids, g, leaves
 
@@ -204,12 +131,6 @@ def preview(cg, root, path):
     """Read-only server preview. Saves the terminals, and marks them passed only if the cut looks real."""
     require_latest(cg, root)
     t, ids, g, leaves = terminals(cg, root, path)
-    return check_cut(cg, t, ids, g, leaves, path, MIN_SMALLER_SIDE * len(ids))
-
-
-def check_cut(cg, t, ids, g, leaves, path, min_side):
-    """Preview the cut between t's terminals, judge it and save it. min_side: fewest L2 nodes allowed on a side."""
-    root = t["root"]
     sv2l2 = {s: l2 for l2, l in leaves.items() for s in l}; t0 = time.time(); rng = np.random.default_rng(0)
     tried = []  # terminal counts per attempt, reported if every attempt fails
     for attempt in range(RETRIES + 1):
@@ -231,37 +152,10 @@ def check_cut(cg, t, ids, g, leaves, path, min_side):
     links = [c for c in nx.connected_components(g.subgraph(set(ids) - both)) if c & (a - b) and c & (b - a)]
     right = all(s in src for s in t["source_supervoxels"]) and all(s in snk for s in t["sink_supervoxels"])
     t["passed"] = bool(ok and not links and right and len(missing) <= MAX_MISSING * len(sv2l2)
-                       and min(len(a), len(b)) >= min_side)
+                       and min(len(a), len(b)) >= MIN_SMALLER_SIDE * len(ids))
     with open(path, "w") as f: json.dump(t, f)
     return dict(passed=t["passed"], legal=bool(ok), source_l2=len(a - b), sink_l2=len(b - a), both_l2=len(both), neither_l2=len(neither),
-                missing_sv=len(missing), total_sv=len(sv2l2), links=len(links), seconds=round(time.time() - t0), terminals=t)
-
-
-def hot_splits(cg, root, path, shape=None, top=5, view=None):
-    """Read-only. Find likely merge points and preview a cut at each, best first, yielding one result at a time.
-    shape(ids) -> {L2 node: {"rep_coord_nm": [x, y, z], "max_dt_nm": radius}} from the L2 cache, {} without one.
-    view: nm per voxel in the viewer the positions are pasted into; often finer than the segmentation's own."""
-    require_latest(cg, root)
-    ids, g = l2_graph(cg, root); geo = geometry(cg)
-    if len(ids) < MIN_L2: raise ValueError(f"only {len(ids)} L2 nodes: too small to split (minimum {MIN_L2})")
-    data = shape(ids) if shape else {}
-    pos = dict(zip(ids, chunk_points(ids, geo)))
-    pos.update({n: d["rep_coord_nm"] for n, d in data.items() if d.get("rep_coord_nm")})
-    found = hot_points(g, pos, {n: d["max_dt_nm"] for n, d in data.items() if d.get("max_dt_nm")}, top)
-    if not found: return
-    leaves = {int(k): [int(s) for s in v] for k, v in cg.get_leaves_many(ids, stop_layer=1).items()}
-    ok = {x for x in ids if len(leaves[x]) > 1}
-    res = view or geo["res"]
-    for c in found:
-        S, T = arm_terminals(c["source"], ok), arm_terminals(c["sink"], ok)
-        out = dict(why=c["why"], voxel=[int(v / r) for v, r in zip(c["at"], res)], res=res, of=len(found),
-                   thickness=bool(data), passed=False)
-        try:  # one rejected place must not hide the others
-            p = check_cut(cg, pack(root, geo, pos, leaves, S, T, (len(S), len(T))), ids, g, leaves, path, MIN_L2)
-            out.update(passed=p["passed"], sizes=[p["source_l2"], p["sink_l2"]], terminals=p["terminals"])
-        except Exception as e:
-            out.update(error=str(e))
-        yield out
+                missing_sv=len(missing), total_sv=len(sv2l2), links=len(links), seconds=round(time.time() - t0))
 
 
 def execute(cg, root, path, log, no_preview=False):

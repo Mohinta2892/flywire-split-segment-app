@@ -27,8 +27,8 @@ def _inline_fonts(text):
 PAGE = _inline_fonts(_read("index.html").rstrip("\n").replace("/*style.css*/\n", _read("style.css"))).replace("/*app.js*/\n", _read("app.js"))
 
 AUTOSPLIT_ROUTES = {
-    "/api/start": lambda d: autosplit.start(d.get("sample"), d.get("root"), d.get("preview"), d.get("rounds", 1), d.get("hot", False)),
-    "/api/act": lambda d: autosplit.act(d.get("id"), d.get("action"), d.get("pick")),
+    "/api/start": lambda d: autosplit.start(d.get("sample"), d.get("root"), d.get("preview"), d.get("rounds", 1)),
+    "/api/act": lambda d: autosplit.act(d.get("id"), d.get("action")),
 }
 CATMAID_ROUTES = {
     "/api/catmaid/probe": catmaid.CatmaidService.probe_resolutions,

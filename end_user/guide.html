@@ -55,14 +55,13 @@ code{padding:1px 5px;overflow-wrap:anywhere}pre{padding:10px 14px;overflow-x:aut
 <strong>What do you want to do?</strong>
 <div class="cut"><b>Tab: Length-Based Auto Split</b>
 <a href="#split">1. Split a merged segment</a>
-<a href="#hot">2. Split at a likely merge point</a>
-<a href="#progress">3. Follow a split and read the result</a></div>
+<a href="#progress">2. Follow a split and read the result</a></div>
 <div class="trace"><b>Tab: CATMAID &harr; CAVE</b>
-<a href="#connect">4. Connect your CATMAID project</a>
-<a href="#plan">5. Find what to fix from your tracings</a>
-<a href="#export">6. Copy a neuron into CATMAID</a></div>
+<a href="#connect">3. Connect your CATMAID project</a>
+<a href="#plan">4. Find what to fix from your tracings</a>
+<a href="#export">5. Copy a neuron into CATMAID</a></div>
 <div class="log"><b>Tab: Change Register</b>
-<a href="#register">7. See what was changed</a></div>
+<a href="#register">6. See what was changed</a></div>
 <div><b>Help</b>
 <a href="#stop">Undo, stop and other problems</a>
 <a href="#words">Words used here</a>
@@ -72,13 +71,12 @@ code{padding:1px 5px;overflow-wrap:anywhere}pre{padding:10px 14px;overflow-x:aut
 <main>
 
 <div class="warn"><strong>Splits change the real, shared data.</strong> When you click <strong>Start</strong> and the test passes, the app makes the cut at once. It does not ask again.</div>
-<div class="warn"><strong>Not working yet:</strong> making splits and merges from CATMAID (section 5). <strong>Do not use Auto-stitch into Master</strong> (section 6).<br>This guide was written from the program code. It was not tested with real CAVE or CATMAID servers. All numbers in the examples are made up.</div>
+<div class="warn"><strong>Not working yet:</strong> making splits and merges from CATMAID (section 4). <strong>Do not use Auto-stitch into Master</strong> (section 5).<br>This guide was written from the program code. It was not tested with real CAVE or CATMAID servers. All numbers in the examples are made up.</div>
 
 <section id="split" class="cut">
 <p class="where">Tab: Length-Based Auto Split</p>
 <h2>1. Split a merged segment</h2>
 <p>Cuts one segment into two large pieces. Use it when a large segment holds neurons that are wrongly joined. The app cuts between parts that are far apart. It does not know the biology, so <strong>always check the result.</strong></p>
-<p><strong>Which button?</strong> <strong>Start</strong> suits two neurons of similar size. If a smaller piece is stuck onto a big neuron, use <strong>Find merge points</strong> (section 2).</p>
 
 <h3>Before you start</h3>
 <ul>
@@ -92,7 +90,7 @@ code{padding:1px 5px;overflow-wrap:anywhere}pre{padding:10px 14px;overflow-x:aut
 <li><strong>Segment</strong>: paste one root ID (digits only).</li>
 <li><strong>Rounds</strong>: keep 1 for a single cut. Each extra round cuts again the two large pieces from the round before (up to 6).</li>
 <li>Keep <strong>Preview first</strong> ticked. The app then tests each cut before making it.</li>
-<li>Click <strong>Start</strong>, then follow it under <strong>Progress</strong> (section 3).</li>
+<li>Click <strong>Start</strong>, then follow it under <strong>Progress</strong> (section 2).</li>
 <li>Check the new IDs in Neuroglancer (the 3D viewer).</li>
 </ol>
 <figure><img src="screenshots/form.png" alt="The auto-splitter form, with Sample, Segment, Rounds, Preview first and Start"></figure>
@@ -128,49 +126,9 @@ code{padding:1px 5px;overflow-wrap:anywhere}pre{padding:10px 14px;overflow-x:aut
 <p class="top"><a href="#menu">&uarr; Menu</a></p>
 </section>
 
-<section id="hot" class="cut">
-<p class="where">Tab: Length-Based Auto Split</p>
-<h2>2. Split at a likely merge point</h2>
-<p>Looks for places where two neurites seem to be stuck together, and tests a cut at each one. Looking changes nothing. <strong>This is new and was only tried on made-up neurons</strong>, where it listed the right place about 7 times in 10.</p>
-
-<h3>Do this</h3>
-<ol>
-<li>Choose the <strong>Sample</strong> and paste one root ID into <strong>Segment</strong>.</li>
-<li>Click <strong>Find merge points</strong>. Up to 5 places are tested, one after another, and each takes as long as a normal preview: seconds for a small segment, about 3 minutes for a very big one. The <strong>Split here</strong> buttons appear when all are done.</li>
-<li>For a place with a <strong>Clean cut</strong>, click <strong>Copy position</strong>, paste it into Neuroglancer and look.</li>
-<li>If two different neurites meet there, click <strong>Split here</strong> and confirm. This changes the real data.</li>
-<li>The segment now has new IDs. To fix another merge, run <strong>Find merge points</strong> on the new ID.</li>
-</ol>
-
-<h3>What it looks for</h3>
-<div class="scroll"><table>
-<tr><th>You see</th><th>What it found</th></tr>
-<tr><td><em>Two neurites seem to cross or touch</em></td><td>Four branches that make two fairly straight paths, meeting at one spot or across a very short link.</td></tr>
-<tr><td><em>A process &hellip; times thicker joins a thinner neurite</em></td><td>Something much thicker stuck to the side of a thinner neurite. Only if your dataset has an <em>L2 cache</em> (stored sizes and positions).</td></tr>
-</table></div>
-
-<h3>Example</h3>
-<div class="example">
-<p><code>Two neurites seem to cross or touch, at 14208, 9216, 1024. Clean cut: 5230 / 3110 L2.</code></p>
-<p>At that spot the app can separate a piece of 5230 L2 nodes from one of 3110. Look there first: if you see two neurites passing each other, split. If it is a normal branch of one neuron, leave it.</p>
-</div>
-<figure><img src="screenshots/hot.png" alt="Three likely merge points listed under Progress, two with a Split here button"></figure>
-
-<h3>If something goes wrong</h3>
-<div class="scroll"><table>
-<tr><th>You see</th><th>What to do</th></tr>
-<tr><td><em>No likely merge point found</em></td><td>Use <strong>Start</strong> to cut by length, or split by hand.</td></tr>
-<tr><td><em>No clean cut here</em></td><td>CAVE could not separate the two there. Try another place in the list.</td></tr>
-<tr><td>The position lands far away, near a corner</td><td>Neuroglancer&rsquo;s voxel size must match the one shown after the position (<em>voxels of &hellip; nm</em>).</td></tr>
-<tr><td>The position is slightly off</td><td>Without an L2 cache, positions can be a few micrometres out. Look around the spot.</td></tr>
-<tr><td>A merge you know is not listed</td><td>It can miss merges where one neurite just ends on another of the same thickness, where two run side by side, and very small pieces.</td></tr>
-</table></div>
-<p class="top"><a href="#menu">&uarr; Menu</a></p>
-</section>
-
 <section id="progress" class="cut">
 <p class="where">Tab: Length-Based Auto Split, under Progress</p>
-<h2>3. Follow a split and read the result</h2>
+<h2>2. Follow a split and read the result</h2>
 <p>The list shows every job, newest first. Pieces from later rounds appear under the segment they came from. It updates by itself (but not while you have text selected in it).</p>
 <figure><img src="screenshots/progress.png" alt="The job list: a split segment, its two pieces below it, and a failed test"><figcaption>The example from section 1: the first piece is split again, the second is still being cut. At the bottom, another segment whose test failed.</figcaption></figure>
 <p>Each ID has its own colour dot, the same in every table of the app. The bar under a result shows how big each piece is compared with the other. <strong>Copy</strong> copies the result and the full error, to send to the person who runs the app.</p>
@@ -183,7 +141,6 @@ code{padding:1px 5px;overflow-wrap:anywhere}pre{padding:10px 14px;overflow-x:aut
 <tr><td><strong>Split</strong></td><td>Done. <strong>Result</strong> shows the edit number (<em>Op</em>), the new IDs and their sizes (in L2 nodes).</td><td>Yes</td></tr>
 <tr><td><strong>Split, sides not separated</strong></td><td>The edit was made, but the two sides are still joined.</td><td>Yes</td></tr>
 <tr><td><strong>Preview failed</strong></td><td>The test was not good enough. No cut.</td><td>No</td></tr>
-<tr><td><strong>Merge points found</strong></td><td>The list from section 2 is ready. Nothing is cut until you click <strong>Split here</strong>.</td><td>No</td></tr>
 <tr><td><strong>Preview passed</strong></td><td>Normally goes on to <strong>Splitting</strong> by itself. If it stays, the <strong>Split</strong> button makes the cut.</td><td>Not yet</td></tr>
 <tr><td><strong>Failed</strong></td><td>Stopped before the edit. <strong>Result</strong> says why.</td><td>No</td></tr>
 <tr><td><strong>Outcome unknown</strong></td><td>Something broke during the edit.</td><td>Maybe</td></tr>
@@ -210,8 +167,8 @@ code{padding:1px 5px;overflow-wrap:anywhere}pre{padding:10px 14px;overflow-x:aut
 
 <section id="connect" class="trace">
 <p class="where">Tab: CATMAID &harr; CAVE Sync &amp; Export, part 2.1</p>
-<h2>4. Connect your CATMAID project</h2>
-<p>Tells the app how to reach your CATMAID project. Do it once per project, and again when your token or password changes. Sections 5 and 6 need it.</p>
+<h2>3. Connect your CATMAID project</h2>
+<p>Tells the app how to reach your CATMAID project. Do it once per project, and again when your token or password changes. Sections 4 and 5 need it.</p>
 
 <h3>Do this</h3>
 <ol>
@@ -250,7 +207,7 @@ code{padding:1px 5px;overflow-wrap:anywhere}pre{padding:10px 14px;overflow-x:aut
 
 <section id="plan" class="trace">
 <p class="where">Tab: CATMAID &harr; CAVE Sync &amp; Export, part 2.2</p>
-<h2>5. Find what to fix from your tracings</h2>
+<h2>4. Find what to fix from your tracings</h2>
 <p>Finds places where CAVE disagrees with your CATMAID skeletons, and gives you a to-do list.</p>
 <div class="warn"><strong>Only the list can be used.</strong> <strong>Preview 3D</strong> and <strong>Execute Approved Splits &amp; Merges in CAVE</strong> do not work yet. Make the fixes yourself in your usual proofreading tool.</div>
 
@@ -288,12 +245,12 @@ code{padding:1px 5px;overflow-wrap:anywhere}pre{padding:10px 14px;overflow-x:aut
 
 <section id="export" class="trace">
 <p class="where">Tab: CATMAID &harr; CAVE Sync &amp; Export, part 2.3</p>
-<h2>6. Copy a neuron from CAVE into CATMAID</h2>
+<h2>5. Copy a neuron from CAVE into CATMAID</h2>
 <p>Turns segments into CATMAID skeletons. It aims to upload only the parts not traced yet. Use it when a segment is proofread in CAVE. <strong>Try one neuron first</strong> and look at it in CATMAID.</p>
 
 <h3>Before you start</h3>
 <ul>
-<li>Your project is connected (section 4).</li>
+<li>Your project is connected (section 3).</li>
 <li>Have the root IDs of the segments ready. Use the newest IDs.</li>
 </ul>
 
@@ -359,7 +316,7 @@ code{padding:1px 5px;overflow-wrap:anywhere}pre{padding:10px 14px;overflow-x:aut
 
 <section id="register" class="log">
 <p class="where">Tab: Change Register (CAVE &amp; CATMAID)</p>
-<h2>7. See what was changed</h2>
+<h2>6. See what was changed</h2>
 <p>A saved list of real changes made with this app (not with other tools). Use it to report your work, or to find an edit you want to undo.</p>
 
 <h3>Do this</h3>
