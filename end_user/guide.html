@@ -286,6 +286,8 @@ code{padding:1px 5px;overflow-wrap:anywhere}pre{padding:10px 14px;overflow-x:aut
 <li><em>0-Match (New)</em>: no CATMAID skeleton found.</li>
 <li><em>1-to-1 Match</em>: one found. <em>1-to-Many</em>: several found. <strong>Paired CATMAID SKID(s)</strong> lists them.</li>
 </ul>
+<p>A CATMAID skeleton counts only where it runs <em>inside</em> the segment, so a neighbour that just passes close does not cut your neuron. Scraps shorter than <strong>Twig Prune</strong> left between two cuts are not uploaded.</p>
+<p><em>Skeleton already in N pieces before cutting</em> means the 3D shape that CAVE sent has holes. Check the segment before you export.</p>
 
 <h3>Settings (the normal values are usually fine)</h3>
 <div class="scroll"><table>
@@ -295,7 +297,7 @@ code{padding:1px 5px;overflow-wrap:anywhere}pre{padding:10px 14px;overflow-x:aut
 <tr><td><strong>Twig Prune (nm)</strong></td><td>Removes side branches shorter than this (the limit is higher in thick parts). Real short branches go too. 0 = off.</td><td>1000</td></tr>
 <tr><td><strong>Tip Trim (nm)</strong></td><td>Shortens branch ends so they stay inside the neuron. 0 = off.</td><td>100</td></tr>
 <tr><td><strong>CATMAID Search Annotations</strong></td><td>Empty: compare with skeletons near the neuron. Filled: compare only with these, so you may upload copies of other tracings.</td><td>empty</td></tr>
-<tr><td><strong>Cut Buffer (nm)</strong></td><td>Does not upload points this close to a matching CATMAID skeleton.</td><td>400</td></tr>
+<tr><td><strong>Cut Buffer (nm)</strong></td><td>Does not upload points this close to a matching CATMAID skeleton inside the segment.</td><td>400</td></tr>
 <tr><td><strong>Z-Slice Step</strong></td><td>Above 1, removes points on simple stretches.</td><td>1</td></tr>
 </table></div>
 <p>Your browser remembers the method and number boxes. Clear a number box to get the normal value back.</p>

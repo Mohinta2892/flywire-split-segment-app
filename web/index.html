@@ -188,7 +188,7 @@
       <label><span class="lbl-row">CATMAID Search Annotations <span class="tip" tabindex="0" data-tip="Optional: restrict overlap checks to skeletons with these CATMAID annotations. Leave blank to automatically check only the tight 3D path around the CAVE neuron.">i</span></span>
         <input id="exp-search-ann" placeholder="Optional (blank = local path)">
       </label>
-      <label><span class="lbl-row">Cut Buffer (nm) <span class="tip" tabindex="0" data-tip="Exclusion radius (nm) around existing CATMAID nodes. CAVE nodes inside this radius are cut away so manual tracings and synapses are never duplicated.">i</span></span>
+      <label><span class="lbl-row">Cut Buffer (nm) <span class="tip" tabindex="0" data-tip="Exclusion radius (nm) around CATMAID tracings that run inside this segment. CAVE nodes inside this radius are cut away so manual tracings and synapses are never duplicated. A tracing that only passes close does not cut.">i</span></span>
         <input id="exp-buffer" type="number" min="50" value="400">
       </label>
       <label><span class="lbl-row">Z-Slice Step <span class="tip" tabindex="0" data-tip="Keep 1 node every N Z-slices along smooth neurites (1 = keep exact resampled spacing).">i</span></span>

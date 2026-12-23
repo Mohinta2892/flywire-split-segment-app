@@ -323,7 +323,9 @@ function drawExportPlanTable(){
     rmBtn.title='Remove this operation from the dry-run plan';
     rmBtn.onclick=()=>{expPlan.splice(idx,1);drawExportPlanTable()};
     tdRm.append(rmBtn);
-    r.append(tdCb,idCell(row.cave_root_id),el('td',row.match_type),el('td',row.paired_skids,'id'),
+    const tdMatch=el('td',row.match_type);
+    if(row.skeleton_pieces>1)tdMatch.append(el('div',`skeleton already in ${row.skeleton_pieces} pieces before cutting (gaps in its mesh)`,'hint'));
+    r.append(tdCb,idCell(row.cave_root_id),tdMatch,el('td',row.paired_skids,'id'),
              el('td',`${row.kept_nodes} / ${row.total_nodes}`),tdName,tdRm);
     et.append(r);
   });

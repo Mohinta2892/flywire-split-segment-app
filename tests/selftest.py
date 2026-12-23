@@ -48,6 +48,44 @@ def check_tip_trim():
     assert (left.parent_id == -1).sum() == 1 and left.parent_id[left.parent_id > 0].isin(left.node_id).all(), "must stay one tree"
 
 
+def check_overlap_cut():
+    """Only tracings inside the segment cut a neuron, and crumbs between cuts are not uploaded."""
+    x = np.arange(0, 60000, 160.0)
+    nrn = _make_clean_tree_neuron(pd.DataFrame(dict(node_id=np.arange(1, len(x) + 1), parent_id=np.arange(len(x)), x=x, y=0.0, z=0.0)).replace({"parent_id": {0: -1}}), 1, "n")
+
+    def tracing(skid, xs, ys):
+        return pd.DataFrame(dict(skeleton_id=skid, node_id=np.arange(1, len(xs) + 1), parent_id=[-1] + list(range(1, len(xs))), x_nm=xs, y_nm=ys, z_nm=0.0))
+
+    nx7, nx8 = np.arange(0, 60000, 800.0), np.arange(0, 30000, 700.0)
+    passing = tracing(7, nx7, 420 + 280 * np.sin(nx7 / 450))  # a neighbour weaving past, in at three single nodes
+    own = tracing(8, nx8, np.where(np.arange(len(nx8)) % 3, 80.0, 560.0))  # half of this neuron, unevenly centred
+    client = type("C", (), dict(chunkedgraph=type("G", (), dict(is_latest_roots=staticmethod(lambda r: [True])))))
+    fakes = dict(
+        skeletonize_cave_roots_skeletor=lambda **kw: {1: nrn},
+        map_nodes_to_cave=lambda df, *a, **kw: df.assign(root_id=np.where((df.skeleton_id == 8) | df.node_id.isin([10, 30, 50]), 1, 2)),
+    )
+    real = {k: getattr(planner, k) for k in (*fakes, "load_existing_catmaid_trees")}
+
+    def plan(*tracings):
+        trees = {int(t.skeleton_id.iloc[0]): dict(name="old", existing_nodes=t.drop(columns="skeleton_id")) for t in tracings}
+        planner.load_existing_catmaid_trees = lambda *a, **kw: (trees, pd.concat(tracings, ignore_index=True))
+        rows, bundle = planner.build_cave_export_plan([1], client, None, (8, 8, 8), (8, 8, 8))
+        return rows[0], bundle["items"]["1"]["fragments"]
+
+    for name, fake in fakes.items():
+        setattr(planner, name, fake)
+    try:
+        row, frags = plan(passing)
+        assert row["match_type"] == "0-Match (New)" and len(frags) == 1 and row["kept_nodes"] == len(x), row
+        row, frags = plan(passing, own)
+        assert row["paired_skids"] == "8" and len(frags) == 1, row
+        assert frags[0]["nodes_df"].x.min() > 29000 and frags[0]["anchor"]["master_skid"] == 8, "only the untraced half is new"
+        assert row["skeleton_pieces"] == 1
+    finally:
+        for name, fn in real.items():
+            setattr(planner, name, fn)
+
+
 def check_failed_search():
     """A CATMAID search that fails must stop the dry-run, never count as "nothing there"."""
     class RM:
@@ -288,6 +326,7 @@ def selftest():
         assert len(json.load(f)) == n + 2
 
     check_tip_trim()
+    check_overlap_cut()
     check_failed_search()
     check_single_upload()
     print("selftest ok")

@@ -72,6 +72,47 @@ def _filter_nodes_near_cave_skeletons(
     return filtered.drop(columns=["_cave_dist_nm"]).reset_index(drop=True)
 
 
+def _tracings_inside(
+    existing: pd.DataFrame,
+    rid: int,
+    cave_pts_nm: np.ndarray,
+    reach_nm: float,
+    cave_client: CAVEclient,
+    catmaid_resolution_nm: tuple[float, float, float],
+    cave_resolution_nm: tuple[float, float, float],
+    progress_callback=None,
+) -> pd.DataFrame:
+    """The stretches of the matched tracings that run inside this CAVE segment: two or more neighbouring nodes of it,
+    with the edges leading out. A neighbour's tracing that only passes close, or strays in at single nodes, is left out."""
+    xyz = existing[["x_nm", "y_nm", "z_nm"]].to_numpy(dtype=np.float64)
+    near = existing[np.isfinite(cKDTree(cave_pts_nm).query(xyz, distance_upper_bound=reach_nm)[0])]
+    mapped = retry_call(
+        lambda: map_nodes_to_cave(
+            near.assign(x=near["x_nm"], y=near["y_nm"], z=near["z_nm"]),
+            cave_client,
+            catmaid_resolution_nm=catmaid_resolution_nm,
+            cave_resolution_nm=cave_resolution_nm,
+            catmaid_coord_unit="nm",
+        ),
+        stage="CAVE map_nodes_to_cave",
+        progress_callback=progress_callback,
+    )
+    own = mapped[mapped["root_id"] == rid] if not mapped.empty else mapped
+    inside = set(zip(own["skeleton_id"], own["node_id"])) if not own.empty else set()
+    keys = list(zip(existing["skeleton_id"], existing["node_id"]))
+    ups = list(zip(existing["skeleton_id"], existing["parent_id"]))
+    run = {n for key, up in zip(keys, ups) if key in inside and up in inside for n in (key, up)}
+    ends = run | {up for key, up in zip(keys, ups) if key in run}
+    return existing[[key in ends or up in run for key, up in zip(keys, ups)]]
+
+
+def _cable_nm(tree: pd.DataFrame, scale: np.ndarray) -> float:
+    """Length of a subtree as split_kept_into_subtrees returns it (node_id 1..K)."""
+    pts = tree[["x", "y", "z"]].to_numpy(dtype=np.float64) * scale
+    parent = tree["parent_id"].to_numpy(dtype=np.int64)
+    return float(np.linalg.norm(pts[parent > 0] - pts[parent[parent > 0] - 1], axis=1).sum())
+
+
 def build_cave_export_plan(
     cave_root_ids: list[int],
     cave_client: CAVEclient,
@@ -199,6 +240,17 @@ def build_cave_export_plan(
         matched_pairs = sorted(root_to_skids.get(rid, []), key=lambda x: -x[1])
         matched_skids = [skid for skid, _ in matched_pairs if skid in trees_by_skid]
 
+        combined_existing = pd.DataFrame()
+        if matched_skids:
+            combined_existing = pd.concat(
+                [trees_by_skid[s]["existing_nodes"].assign(skeleton_id=int(s)) for s in matched_skids], ignore_index=True
+            )
+            combined_existing = _tracings_inside(
+                combined_existing, rid, cave_pts_nm, float(cut_buffer_nm) + 2000.0, cave_client,
+                catmaid_resolution_nm, cave_resolution_nm, progress_callback,
+            )
+            matched_skids = [s for s in matched_skids if s in set(combined_existing["skeleton_id"])]
+
         if not matched_skids:
             match_type = "0-Match (New)"
             master_skid = None
@@ -207,12 +259,6 @@ def build_cave_export_plan(
         else:
             master_skid = matched_skids[0]
             match_type = "1-to-1 Match" if len(matched_skids) == 1 else f"1-to-Many ({len(matched_skids)} SKIDs)"
-            existing_chunks = []
-            for s in matched_skids:
-                df_s = trees_by_skid[s]["existing_nodes"].copy()
-                df_s["skeleton_id"] = int(s)
-                existing_chunks.append(df_s)
-            combined_existing = pd.concat(existing_chunks, ignore_index=True)
             min_dists = point_to_segments_min_dist(
                 cave_pts_nm,
                 combined_existing,
@@ -228,6 +274,8 @@ def build_cave_export_plan(
             base_name = f"neuron_{root_idx}"
 
         raw_subtrees = split_kept_into_subtrees(nrn, keep_mask, min_fragment_nodes=min_fragment_nodes)
+        if matched_skids:  # a leftover between cuts that is shorter than a twig is not a missing piece of neurite
+            raw_subtrees = [s for s in raw_subtrees if _cable_nm(s, scale) >= min_twig_nm]
         subtrees = [
             decimate_subtree_by_slices(
                 sub,
@@ -274,6 +322,7 @@ def build_cave_export_plan(
             "kept_nodes": kept_nodes,
             "total_nodes": total_nodes,
             "fragment_count": len(fragment_specs),
+            "skeleton_pieces": int((nrn.nodes["parent_id"] < 0).sum()),  # above 1 before any cut: gaps in the mesh
             "fragment_names": frag_names_preview,
         })
         bundle_items[str(rid)] = {
